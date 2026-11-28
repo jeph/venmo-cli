@@ -20,6 +20,7 @@ pub trait ApiFailure: Error + Send + Sync + 'static {
 pub enum ApplicationFailureKind {
     Credential,
     Usage,
+    NotFound,
     Cancelled,
     Api(ApiFailureKind),
     ApiContract,

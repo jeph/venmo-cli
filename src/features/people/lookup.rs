@@ -65,9 +65,8 @@ impl UserLookupError {
             UserLookupFailureKind::Credential => ApplicationFailureKind::Credential,
             UserLookupFailureKind::Api(kind) => ApplicationFailureKind::Api(kind),
             UserLookupFailureKind::ApiContract => ApplicationFailureKind::ApiContract,
-            UserLookupFailureKind::NotFound | UserLookupFailureKind::Ambiguous => {
-                ApplicationFailureKind::Usage
-            }
+            UserLookupFailureKind::NotFound => ApplicationFailureKind::NotFound,
+            UserLookupFailureKind::Ambiguous => ApplicationFailureKind::Usage,
             UserLookupFailureKind::Internal => ApplicationFailureKind::Internal,
         }
     }

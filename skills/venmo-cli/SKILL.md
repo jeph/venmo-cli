@@ -140,8 +140,8 @@ Failure has this envelope:
   "error": {
     "code": string,
     "category":
-      "usage" | "cancelled" | "credential" | "authentication" | "network" |
-      "timeout" | "api" | "api_contract" | "ambiguous_write" | "internal",
+      "usage" | "not_found" | "cancelled" | "credential" | "authentication" |
+      "network" | "timeout" | "api" | "api_contract" | "ambiguous_write" | "internal",
     "message": string,
     "exit_code": integer,
     "outcome": "not_performed" | "partial" | "unknown" | "completed"
@@ -291,5 +291,5 @@ diagnostics to stderr.
 | --- | --- |
 | `0` | The command completed successfully. |
 | `1` | The command failed because of an operational, cancellation, credential, authentication, network, timeout, API, contract, or internal error. |
-| `2` | The command had invalid usage or required unavailable interactive input. |
+| `2` | The command had invalid usage, named a Venmo username that does not exist, or required unavailable interactive input. |
 | `3` | A state-changing write may have happened, or it completed but its result could not be reported normally. |
