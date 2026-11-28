@@ -18,7 +18,8 @@ use tokio::sync::RwLock;
 
 use super::args::{CLI_VERSION, Command};
 use super::error::AppError;
-use catalog::Catalog;
+use super::output::write_usage_failure;
+use catalog::{ArgumentError, Catalog, Entry};
 
 mod catalog;
 
@@ -89,11 +90,7 @@ impl ServerHandler for VenmoServer {
         };
         let command = match entry.command(request.arguments.as_ref()) {
             Ok(command) => command,
-            Err(error) => {
-                return Ok(
-                    CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into(),
-                );
-            }
+            Err(error) => return Ok(tool_result(argument_failure(entry, &error)).into()),
         };
         let _call = Arc::clone(&self.calls).read_owned().await;
         Ok(tool_result((self.execute)(command).await).into())
@@ -105,6 +102,19 @@ fn tool_result(run: ToolRun) -> CallToolResult {
         Ok(envelope) if run.succeeded => CallToolResult::structured(envelope),
         Ok(envelope) => CallToolResult::structured_error(envelope),
         Err(_) => CallToolResult::error(vec![ContentBlock::text(UNREADABLE_RESULT)]),
+    }
+}
+
+/// Reports refused tool arguments in the CLI's failure envelope, so callers handle them like any
+/// other `usage_error`.
+fn argument_failure(entry: &Entry, error: &ArgumentError) -> ToolRun {
+    let mut envelope = Vec::new();
+    if write_usage_failure(&mut envelope, &entry.command_name(), &error.to_string()).is_err() {
+        envelope.clear();
+    }
+    ToolRun {
+        succeeded: false,
+        envelope,
     }
 }
 

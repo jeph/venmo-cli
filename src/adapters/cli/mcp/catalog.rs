@@ -67,7 +67,7 @@ pub(super) enum ArgumentError {
     ExpectedBoolean(String),
     #[error("argument `{0}` must be a string or a number")]
     ExpectedScalar(String),
-    #[error("{0}")]
+    #[error("{}", clap_message(.0))]
     Invalid(clap::Error),
 }
 
@@ -170,6 +170,11 @@ impl Entry {
             path,
             arguments,
         }
+    }
+
+    /// The dotted command identifier that the CLI's JSON envelope reports for this tool.
+    pub(super) fn command_name(&self) -> String {
+        self.path.join(".")
     }
 
     /// Parses tool-call arguments through the CLI parser into the command the CLI would run.
@@ -395,6 +400,17 @@ fn scalar(key: &str, value: &Value) -> Result<String, ArgumentError> {
         Value::Number(number) => Ok(number.to_string()),
         _ => Err(ArgumentError::ExpectedScalar(key.to_owned())),
     }
+}
+
+/// Keeps only the description from clap's terminal report, which prefixes `error: ` and follows
+/// the description with usage, tips, and a pointer to `--help` in later paragraphs.
+fn clap_message(error: &clap::Error) -> String {
+    let rendered = error.to_string();
+    let description = rendered.split("\n\n").next().unwrap_or_default().trim_end();
+    description
+        .strip_prefix("error: ")
+        .unwrap_or(description)
+        .to_owned()
 }
 
 #[cfg(test)]
