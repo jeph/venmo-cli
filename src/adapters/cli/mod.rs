@@ -4,6 +4,7 @@ mod dispatch;
 mod error;
 mod failure;
 mod logging;
+mod mcp;
 mod output;
 mod prompt;
 mod response;

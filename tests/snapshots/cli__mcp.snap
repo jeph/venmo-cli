@@ -1,0 +1,11 @@
+---
+source: tests/cli.rs
+expression: help
+---
+Serve these commands, except login and logout, as MCP tools over stdio
+
+Usage: mcp
+
+Options:
+  -h, --help
+          Print help

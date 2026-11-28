@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 
-const CLI_VERSION: &str = match option_env!("VENMO_BUILD_VERSION") {
+pub(crate) const CLI_VERSION: &str = match option_env!("VENMO_BUILD_VERSION") {
     Some(version) => version,
     None => env!("CARGO_PKG_VERSION"),
 };
@@ -80,4 +80,7 @@ pub enum Command {
 
     /// Inspect transfer eligibility or perform confirmed standard-bank transfers.
     Transfer(TransferArgs),
+
+    /// Serve these commands, except login and logout, as MCP tools over stdio.
+    Mcp,
 }

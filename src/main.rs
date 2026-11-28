@@ -5,21 +5,31 @@ use std::process::ExitCode;
 
 use clap::Parser;
 use venmo_cli::cli::{
-    Cli, CliFailure, handle_runtime_initialization_failure, run, write_cli_failure,
+    Cli, CliFailure, Command, handle_runtime_initialization_failure, run, write_cli_failure,
 };
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let stdout = io::stdout();
-    let stderr = io::stderr();
-    let mut stdout = stdout.lock();
-    let mut stderr = stderr.lock();
+    let serves_mcp = cli.command == Command::Mcp;
+    // The MCP server writes stdout from Tokio's blocking pool, so this thread must not hold
+    // either standard stream's lock.
+    let mut stdout = io::stdout();
+    let mut stderr = io::stderr();
 
     let result = match tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
     {
-        Ok(runtime) => runtime.block_on(run(cli, &mut stdout, &mut stderr)),
+        Ok(runtime) => {
+            let result = runtime.block_on(run(cli, &mut stdout, &mut stderr));
+            if serves_mcp {
+                // A signal can stop the server while Tokio's blocking stdin read is still
+                // waiting for input that will never arrive; dropping the runtime would wait
+                // for it forever.
+                runtime.shutdown_background();
+            }
+            result
+        }
         Err(source) => handle_runtime_initialization_failure(cli, &mut stdout, &mut stderr, source),
     };
 

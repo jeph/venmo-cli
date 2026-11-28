@@ -1127,6 +1127,7 @@ fn every_command_has_a_help_snapshot() {
         ("transfer", &["transfer"]),
         ("transfer_options", &["transfer", "options"]),
         ("transfer_out", &["transfer", "out"]),
+        ("mcp", &["mcp"]),
     ];
 
     for (snapshot_name, path) in cases {

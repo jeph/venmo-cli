@@ -1,0 +1,819 @@
+---
+source: src/adapters/cli/mcp/catalog/tests.rs
+expression: "serde_json::to_string_pretty(&tools)?"
+---
+[
+  {
+    "name": "auth_status",
+    "title": "venmo auth status",
+    "description": "Validate the credential and show the active account",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo auth status",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "pay_options",
+    "title": "venmo pay options",
+    "description": "List payment options and copyable source IDs",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo pay options",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "pay_user",
+    "title": "venmo pay user",
+    "description": "Pay one person\n\nWithout `--source`, payment uses a peer-eligible Venmo balance source when the available balance covers the amount; otherwise it selects the unique default or sole eligible external peer method. `--source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. `--protect` explicitly tags an eligible personal-profile payment as a purchase; Venmo may deduct a seller fee, the tag generally cannot be removed, and tagging does not guarantee item coverage. Financial exit code 3 means the payment outcome must be verified independently. Do not retry; check `activity list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "Positive USD amount with at most two fractional digits",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without creating the payment",
+          "type": "boolean"
+        },
+        "note": {
+          "description": "Non-empty payment note",
+          "type": "string"
+        },
+        "protect": {
+          "default": false,
+          "description": "Request Venmo Purchase Protection for an eligible purchase",
+          "type": "boolean"
+        },
+        "recipient": {
+          "description": "Exact username with an optional leading @",
+          "type": "string"
+        },
+        "source": {
+          "description": "Peer-eligible source ID from `venmo pay options`",
+          "type": "string"
+        },
+        "visibility": {
+          "default": "private",
+          "description": "Visibility of the created payment",
+          "enum": [
+            "private",
+            "friends",
+            "public"
+          ],
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipient",
+        "amount",
+        "note"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo pay user",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "friends_list",
+    "title": "venmo friends list",
+    "description": "List visible friends of the active account or another personal profile",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": "10",
+          "description": "Server request page size (maximum 50)",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Zero-based friend-list offset",
+          "type": "string"
+        },
+        "user": {
+          "description": "Exact username whose visible friends should be listed",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo friends list",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "friends_add",
+    "title": "venmo friends add",
+    "description": "Send or accept a friend request according to the current relationship\n\nThis command follows Venmo's native relationship semantics: it sends a request for a nonfriend and accepts an incoming request. It never retries automatically. Exit code 3 means the friendship outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without changing the friendship",
+          "type": "boolean"
+        },
+        "username": {
+          "description": "Exact username with an optional leading @",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "username"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo friends add",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "friends_remove",
+    "title": "venmo friends remove",
+    "description": "Remove a friend or cancel an outgoing friend request\n\nThis command follows Venmo's native relationship semantics: it removes an established friend or cancels an outgoing request. It does not decline incoming requests and never retries automatically. Exit code 3 means the friendship outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without changing the friendship",
+          "type": "boolean"
+        },
+        "username": {
+          "description": "Exact username with an optional leading @",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "username"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo friends remove",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "users_search",
+    "title": "venmo users search",
+    "description": "Search for Venmo users",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": "10",
+          "description": "Server request page size (maximum 50)",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Zero-based user-search offset",
+          "type": "string"
+        },
+        "query": {
+          "description": "Username (with optional @) or multi-word search text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo users search",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "users_info",
+    "title": "venmo users info",
+    "description": "Show information about one Venmo user",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "username": {
+          "description": "Username with an optional leading @",
+          "type": "string"
+        }
+      },
+      "required": [
+        "username"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo users info",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "balance",
+    "title": "venmo balance",
+    "description": "Show the Venmo wallet balance",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo balance",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_list",
+    "title": "venmo activity list",
+    "description": "List recent activity",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "before_id": {
+          "description": "Fetch activity before this endpoint-native token",
+          "type": "string"
+        },
+        "limit": {
+          "default": "10",
+          "description": "Server request page size (maximum 50)",
+          "type": "string"
+        },
+        "user": {
+          "description": "Exact personal-profile username whose visible activity should be listed",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity list",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_info",
+    "title": "venmo activity info",
+    "description": "Show information about one activity record",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "description": "Canonical activity ID",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activity_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity info",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_comments_list",
+    "title": "venmo activity comments list",
+    "description": "List activity comments",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "description": "Canonical activity ID",
+          "type": "string"
+        },
+        "limit": {
+          "default": "10",
+          "description": "Number of comments to display (maximum 50)",
+          "type": "string"
+        },
+        "offset": {
+          "default": "0",
+          "description": "Zero-based offset into the complete embedded comment collection",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activity_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity comments list",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_comments_add",
+    "title": "venmo activity comments add",
+    "description": "Add a comment to one activity record\n\nComments must contain non-whitespace text and cannot exceed 2000 characters. The command performs an authoritative activity preflight and never retries automatically. Exit code 3 means the comment outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "description": "Canonical activity ID",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without adding the comment",
+          "type": "boolean"
+        },
+        "message": {
+          "description": "Comment text",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "activity_id",
+        "message"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity comments add",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_comments_remove",
+    "title": "venmo activity comments remove",
+    "description": "Remove one comment by its canonical comment ID\n\nVenmo authorizes removal from the comment ID alone. The CLI cannot preflight the parent activity, authorship, or comment text and cannot reconcile absence without an activity ID. The command never retries automatically. Exit code 3 means the removal outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "comment_id": {
+          "description": "Canonical comment ID shown by `activity info`",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Show the exact deletion intent without removing the comment",
+          "type": "boolean"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "comment_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity comments remove",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_reactions_list",
+    "title": "venmo activity reactions list",
+    "description": "List aggregate reactions and the authenticated account's reaction state",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "description": "Canonical activity ID",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activity_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity reactions list",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_reactions_add",
+    "title": "venmo activity reactions add",
+    "description": "Add one Unicode emoji reaction or the special `like` target\n\nREACTION must be exact lowercase 'like' or one complete Unicode emoji grapheme, such as '🔥' or '❤️'. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "description": "Canonical activity ID",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without adding the reaction",
+          "type": "boolean"
+        },
+        "reaction": {
+          "description": "Exact emoji glyph or lowercase `like` target to add",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "activity_id",
+        "reaction"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity reactions add",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "activity_reactions_remove",
+    "title": "venmo activity reactions remove",
+    "description": "Remove one Unicode emoji reaction or the special `like` target\n\nREACTION must be exact lowercase 'like' or exactly match one Unicode emoji reaction already applied by the authenticated account. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "activity_id": {
+          "description": "Canonical activity ID",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without removing the reaction",
+          "type": "boolean"
+        },
+        "reaction": {
+          "description": "Exact emoji glyph or lowercase `like` target to remove",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "activity_id",
+        "reaction"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo activity reactions remove",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "requests_list",
+    "title": "venmo requests list",
+    "description": "List pending requests involving the active account",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "description": "Fetch pending requests before this endpoint-native token",
+          "type": "string"
+        },
+        "direction": {
+          "default": "all",
+          "description": "Filter by the request's direction",
+          "enum": [
+            "all",
+            "incoming",
+            "outgoing"
+          ],
+          "type": "string"
+        },
+        "limit": {
+          "default": "10",
+          "description": "Server request page size before local direction filtering (maximum 50)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo requests list",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "requests_create",
+    "title": "venmo requests create",
+    "description": "Create a request after validation and confirmation\n\nConfirmation defaults to No and requires both stdin and stderr to be terminals unless `--yes` is supplied. Financial exit code 3 means the request outcome must be verified independently. Do not retry; check `requests list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "Positive USD amount with at most two fractional digits",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without creating the request",
+          "type": "boolean"
+        },
+        "note": {
+          "description": "Non-empty request note",
+          "type": "string"
+        },
+        "recipient": {
+          "description": "Exact username with an optional leading @",
+          "type": "string"
+        },
+        "visibility": {
+          "default": "private",
+          "description": "Visibility of the created request",
+          "enum": [
+            "private",
+            "friends",
+            "public"
+          ],
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "recipient",
+        "amount",
+        "note"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo requests create",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "requests_accept",
+    "title": "venmo requests accept",
+    "description": "Accept an incoming request after authoritative validation and confirmation\n\nAcceptance is an unprotected personal payment by default. Without `--source`, it uses a peer-eligible Venmo balance source when available balance covers the request; otherwise it selects the unique default or sole eligible external peer method. `--source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. Any explicit source or `--protect` uses the modern approval route. `--protect` turns on Venmo Purchase Protection; Venmo deducts its disclosed seller fee from the amount the recipient receives. Confirmation defaults to No. Financial exit code 3 means the acceptance outcome must be verified independently. Do not retry; check `activity list`, `requests list`, and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without accepting the request",
+          "type": "boolean"
+        },
+        "protect": {
+          "default": false,
+          "description": "Turn on Purchase Protection; its seller fee is deducted from recipient proceeds",
+          "type": "boolean"
+        },
+        "request_id": {
+          "description": "Canonical incoming request ID",
+          "type": "string"
+        },
+        "source": {
+          "description": "Peer-eligible source ID from `venmo pay options`",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo requests accept",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "requests_decline",
+    "title": "venmo requests decline",
+    "description": "Decline an incoming request without sending money\n\nDeclining sends no money. Confirmation defaults to No and requires both stdin and stderr to be terminals unless `--yes` is supplied. Exit code 3 means the request state must be verified independently. Do not retry; check `requests list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without declining the request",
+          "type": "boolean"
+        },
+        "request_id": {
+          "description": "Canonical incoming request ID",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo requests decline",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "requests_cancel",
+    "title": "venmo requests cancel",
+    "description": "Cancel an outgoing request without sending money\n\nCancellation sends no money and cannot reverse a completed payment. Confirmation defaults to No and requires both stdin and stderr to be terminals unless `--yes` is supplied. Exit code 3 means the request state must be verified independently. Do not retry; check `requests list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without cancelling the request",
+          "type": "boolean"
+        },
+        "request_id": {
+          "description": "Canonical outgoing request ID",
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo requests cancel",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "requests_info",
+    "title": "venmo requests info",
+    "description": "Show information about one open request",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "description": "Canonical request ID",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo requests info",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "transfer_options",
+    "title": "venmo transfer options",
+    "description": "Show current outbound transfer eligibility without moving money",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo transfer options",
+      "readOnlyHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "transfer_out",
+    "title": "venmo transfer out",
+    "description": "Transfer Venmo balance to the unique selected standard bank destination\n\nConfirmation defaults to No. Exact lowercase `all` resolves once from a fresh available-balance snapshot, excludes on-hold funds, and is not an atomic account drain. Financial exit code 3 means the transfer outcome must be verified independently. Do not retry; check `activity list` and the official Venmo app. This subcommand supports only standard bank cash-out; instant, debit, manual destination selection, and challenge continuation remain unavailable.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "description": "Positive USD amount, or `all` to use the fresh available-balance snapshot",
+          "type": "string"
+        },
+        "dry_run": {
+          "default": false,
+          "description": "Complete preflight and show details without creating the transfer",
+          "type": "boolean"
+        },
+        "speed": {
+          "default": "standard",
+          "description": "Transfer speed; defaults to standard, the only currently accepted value",
+          "enum": [
+            "standard"
+          ],
+          "type": "string"
+        },
+        "yes": {
+          "default": false,
+          "description": "Skip only the final default-No confirmation",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "amount"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "title": "venmo transfer out",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    }
+  }
+]

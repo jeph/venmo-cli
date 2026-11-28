@@ -57,6 +57,7 @@ the Venmo experience from the terminal:
 | `venmo activity` | Browse activity and manage comments, likes, and emoji reactions. |
 | `venmo users` | Search for users or inspect a profile. |
 | `venmo friends` | Browse friend lists and add or remove friends. |
+| `venmo mcp` | Serve the other commands as tools to MCP clients such as Claude Code, Codex, or Cursor. |
 
 ## Installation
 
@@ -292,6 +293,63 @@ $ venmo balance --json
 ```
 
 Successful results go to stdout. Failures go to stderr.
+
+### MCP server
+
+`venmo mcp` runs a Model Context Protocol server over stdio. It exposes every command except
+`auth login` and `auth logout` as a tool named after its command path, such as `pay_user`,
+`requests_list`, or `activity_comments_add`. Each tool takes the same arguments as its command, with
+option names written in snake case (`dry_run`, `before_id`), and returns the same envelope as
+`--json`.
+
+Sign in from a terminal first. The server reads the stored credential on every tool call, so after
+`venmo auth login` the running server uses the new credential without a restart.
+
+Register the server with Claude Code:
+
+```sh
+claude mcp add venmo -- venmo mcp
+```
+
+With Codex, add it to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.venmo]
+command = "venmo"
+args = ["mcp"]
+```
+
+Claude Desktop, Cursor, and most other clients use this JSON shape. Desktop applications on macOS
+often do not inherit the shell's `PATH`, so use the absolute path printed by `which venmo`:
+
+```json
+{
+  "mcpServers": {
+    "venmo": {
+      "command": "/opt/homebrew/bin/venmo",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Add `--debug` before `mcp` to write diagnostics to stderr, which clients usually keep in their MCP
+logs.
+
+Tools cannot prompt, so every mutating tool needs `yes: true`, and an agent can supply that itself.
+The server marks those tools with MCP's `destructiveHint`, but annotations are hints that clients
+may ignore. Configure your client to ask for approval on every call to a mutating tool:
+`pay_user`, `requests_create`, `requests_accept`, `requests_decline`, `requests_cancel`,
+`transfer_out`, `friends_add`, `friends_remove`, `activity_comments_add`,
+`activity_comments_remove`, `activity_reactions_add`, and `activity_reactions_remove`.
+
+When Venmo requires SMS verification for a payment or request, the tool fails because it cannot
+prompt for the code. Run the same command in a terminal to complete it.
+
+A tool call that has started a Venmo write runs to completion even if the client cancels it. When
+the client disconnects or the server receives `SIGINT`, `SIGTERM`, or `SIGHUP`, the server stops
+accepting calls and waits for calls in progress before exiting. As in the terminal, a signal
+interrupts a write that is already transmitting and reports its outcome as unknown.
 
 ## Troubleshooting
 
