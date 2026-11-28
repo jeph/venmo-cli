@@ -1,15 +1,16 @@
 # Venmo CLI + MCP
 
-[![Release](https://github.com/jeph/venmo-cli/actions/workflows/release.yml/badge.svg)](https://github.com/jeph/venmo-cli/actions/workflows/release.yml)
-[![Latest release](https://img.shields.io/github/v/release/jeph/venmo-cli)](https://github.com/jeph/venmo-cli/releases/latest)
-[![License](https://img.shields.io/github/license/jeph/venmo-cli)](LICENSE)
+[![Release](https://github.com/jeph/venmo/actions/workflows/release.yml/badge.svg)](https://github.com/jeph/venmo/actions/workflows/release.yml)
+[![Latest release](https://img.shields.io/github/v/release/jeph/venmo)](https://github.com/jeph/venmo/releases/latest)
+[![License](https://img.shields.io/github/license/jeph/venmo)](LICENSE)
 
-**venmo-cli** is an unofficial, full-featured Venmo command-line client for macOS, Linux, and
-Windows. Pay or request users, inspect balances and funding sources, transfer funds, manage pending
-requests and social activity, complete SMS 2FA challenges, and automate safely with JSON output.
+**venmo** is an unofficial, full-featured Venmo command-line client and MCP server for macOS,
+Linux, and Windows. Pay or request users, inspect balances and funding sources, transfer funds,
+manage pending requests and social activity, complete SMS 2FA challenges, and automate safely
+with JSON output or MCP tools.
 
 > [!IMPORTANT]
-> venmo-cli is not affiliated with Venmo or PayPal. It uses reverse-engineered, non-public Venmo
+> venmo is not affiliated with Venmo or PayPal. It uses reverse-engineered, non-public Venmo
 > API endpoints that can change or stop working without notice.
 
 ## Contents
@@ -18,7 +19,7 @@ requests and social activity, complete SMS 2FA challenges, and automate safely w
 - [Command overview](#command-overview)
 - [Installation](#installation)
 - [Usage](#usage)
-- [Using venmo-cli with AI assistants (MCP)](#using-venmo-cli-with-ai-assistants-mcp)
+- [Using venmo with AI assistants (MCP)](#using-venmo-with-ai-assistants-mcp)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -26,7 +27,7 @@ requests and social activity, complete SMS 2FA challenges, and automate safely w
 
 ## Features
 
-Most Venmo command-line clients focus on basic payments and requests. venmo-cli covers much more of
+Most Venmo command-line clients focus on basic payments and requests. venmo covers much more of
 the Venmo experience from the terminal:
 
 - **Full payment controls.** Inspect funding options, select an exact balance/bank/card source,
@@ -72,7 +73,7 @@ brew install jeph/tap/venmo
 
 ### Prebuilt binaries
 
-[Download the latest release](https://github.com/jeph/venmo-cli/releases/latest) for your platform:
+[Download the latest release](https://github.com/jeph/venmo/releases/latest) for your platform:
 
 - **macOS:** signed and notarized arm64 and x86_64 archives.
 - **Linux:** standalone static musl arm64 and x86_64 archives.
@@ -91,7 +92,7 @@ cargo install --locked --path .
 After installing the CLI, install the optional skill globally for your supported AI agents:
 
 ```sh
-npx skills add jeph/venmo-cli@venmo-cli -g
+npx skills add jeph/venmo@venmo-cli -g
 ```
 
 ## Usage
@@ -295,11 +296,11 @@ $ venmo balance --json
 
 Successful results go to stdout. Failures go to stderr.
 
-## Using venmo-cli with AI assistants (MCP)
+## Using venmo with AI assistants (MCP)
 
 The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is how AI assistants such as
 Claude Code, Claude Desktop, Codex, and Cursor connect to outside tools. Running `venmo mcp` lets
-your assistant use venmo-cli directly, so you can ask "What's my Venmo balance?" or "Request $12
+your assistant use venmo directly, so you can ask "What's my Venmo balance?" or "Request $12
 from @alice for lunch" in plain language. The assistant runs the same commands, with the same
 checks, that you would run in a terminal.
 
@@ -308,7 +309,7 @@ the credential already stored on your computer.
 
 ### Setting it up
 
-1. [Install venmo-cli](#installation) and sign in from a terminal:
+1. [Install venmo](#installation) and sign in from a terminal:
 
    ```sh
    venmo auth login
@@ -357,7 +358,7 @@ the credential already stored on your computer.
 
 ### What your assistant can do
 
-Your assistant can use every venmo-cli command except `auth login` and `auth logout`. It can check
+Your assistant can use every venmo command except `auth login` and `auth logout`. It can check
 your balance and funding sources, look people up, browse activity, friends, and requests, and, if
 you approve, send payments, create or answer requests, transfer money to your bank, and manage
 friends, comments, and reactions.
@@ -382,7 +383,7 @@ allow it. Do not choose "always allow" for the tools that change your account:
 - Social: `activity_comments_add`, `activity_comments_remove`, `activity_reactions_add`, and
   `activity_reactions_remove`
 
-venmo-cli labels these tools as ones that change data, but assistants are not required to act on
+venmo labels these tools as ones that change data, but assistants are not required to act on
 that label, so check your assistant's permission settings.
 
 If a payment fails partway, the assistant is told not to retry it automatically. When the result
@@ -396,7 +397,7 @@ is uncertain, check your activity in the Venmo app before trying again.
 - **Expired sign-in:** if the assistant reports that you need to sign in again, run
   `venmo auth login` in a terminal. You don't need to restart the assistant.
 - **Stopping the assistant mid-task:** stopping your assistant while it is sending a payment does
-  not stop the payment. venmo-cli lets it finish so that its result is known. If you quit the
+  not stop the payment. venmo lets it finish so that its result is known. If you quit the
   assistant app entirely while a payment is being sent, check the Venmo app to see whether it went
   through.
 
@@ -408,7 +409,7 @@ is uncertain, check your activity in the Venmo app before trying again.
   `"args": ["--debug", "mcp"]`. Diagnostics go to the assistant's MCP logs and leave out
   credentials, usernames, notes, and amounts.
 - **On Linux, the server can't find your sign-in:** if you signed in from your desktop session,
-  venmo-cli stored the credential in the desktop keyring, which is not reachable from outside that
+  venmo stored the credential in the desktop keyring, which is not reachable from outside that
   session. Start the assistant from the same desktop session, not over SSH or as a system service.
 
 ## Troubleshooting
@@ -468,7 +469,7 @@ Planned work includes:
 ## Contributing
 
 Pull requests are welcome. If you run into a bug, unexpected behavior, unclear output, or a
-platform-specific problem, please [open an issue](https://github.com/jeph/venmo-cli/issues). Reports
+platform-specific problem, please [open an issue](https://github.com/jeph/venmo/issues). Reports
 from real-world usage are especially helpful while the project is in alpha.
 
 Do not report suspected security vulnerabilities in public issues. Follow the
@@ -482,5 +483,5 @@ welcome to **@Jephrey** on Venmo.
 I'd encourage you to use the CLI if donating 😊
 
 ```sh
-venmo pay user @Jephrey 5.00 "Supporting venmo-cli"
+venmo pay user @Jephrey 5.00 "Supporting venmo"
 ```
