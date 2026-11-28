@@ -49,6 +49,7 @@ pub enum CommandId {
     RequestsInfo,
     TransferOptions,
     TransferOut,
+    Mcp,
 }
 
 impl CommandId {
@@ -82,6 +83,7 @@ impl CommandId {
             Self::RequestsInfo => "requests.info",
             Self::TransferOptions => "transfer.options",
             Self::TransferOut => "transfer.out",
+            Self::Mcp => "mcp",
         }
     }
 }
@@ -135,6 +137,7 @@ impl Command {
                 TransferOperation::Options => CommandId::TransferOptions,
                 TransferOperation::Out(_) => CommandId::TransferOut,
             },
+            Self::Mcp => CommandId::Mcp,
         }
     }
 }
@@ -177,10 +180,11 @@ mod tests {
             CommandId::RequestsInfo,
             CommandId::TransferOptions,
             CommandId::TransferOut,
+            CommandId::Mcp,
         ];
         let names = ids.map(CommandId::as_str);
-        assert_eq!(names.len(), 27);
-        assert_eq!(names.into_iter().collect::<BTreeSet<_>>().len(), 27);
+        assert_eq!(names.len(), 28);
+        assert_eq!(names.into_iter().collect::<BTreeSet<_>>().len(), 28);
         assert!(names.into_iter().all(|name| {
             !name.is_empty()
                 && name

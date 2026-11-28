@@ -98,6 +98,12 @@ pub enum AppError {
         source: io::Error,
     },
 
+    #[error("the MCP server stopped: {source}")]
+    McpServer {
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+
     #[error(
         "the financial operation was interrupted after transmission may have begun; do not retry until its status is verified independently"
     )]
@@ -337,6 +343,7 @@ impl AppError {
             | Self::SignalInitialization { .. }
             | Self::StateSignalInitialization { .. }
             | Self::ApiInitialization { .. }
+            | Self::McpServer { .. }
             | Self::AuthStateOutput { .. }
             | Self::CommandOutput { .. } => ErrorCategory::Internal,
         }

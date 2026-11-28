@@ -1,0 +1,295 @@
+//! Derives MCP tools from the Clap command tree so tool inputs stay identical to CLI arguments.
+//!
+//! Tool calls are converted back into an argv and parsed by the same `Cli` parser, so defaults,
+//! conflicts such as `yes` with `dry_run`, and every value parser apply exactly as on the CLI.
+
+use std::sync::Arc;
+
+use clap::{ArgAction, CommandFactory, Parser};
+use rmcp::model::{JsonObject, Tool, ToolAnnotations};
+use serde_json::{Value, json};
+use thiserror::Error;
+
+use super::super::args::{Cli, Command};
+
+/// Subcommand paths that are not exposed: authentication changes stay in the terminal, and the
+/// server cannot serve itself.
+const EXCLUDED_PATHS: &[&[&str]] = &[&["auth", "login"], &["auth", "logout"], &["mcp"]];
+
+/// Global flags that do not apply to tool calls; tool results are always the JSON envelope.
+const EXCLUDED_ARGUMENTS: &[&str] = &["debug", "json"];
+
+const DRY_RUN_ARGUMENT: &str = "dry_run";
+
+const MUTATION_GUIDANCE: &str = "Changes Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.";
+
+pub(super) struct Catalog {
+    entries: Vec<Entry>,
+}
+
+pub(super) struct Entry {
+    tool: Tool,
+    path: Vec<String>,
+    arguments: Vec<Argument>,
+}
+
+struct Argument {
+    id: String,
+    required: bool,
+    kind: ArgumentKind,
+}
+
+enum ArgumentKind {
+    Flag { long: String },
+    Option { long: String },
+    Positional { index: usize },
+}
+
+#[derive(Debug, Error)]
+pub(super) enum ArgumentError {
+    #[error("unknown argument `{0}`")]
+    Unknown(String),
+    #[error("missing required argument `{0}`")]
+    Missing(String),
+    #[error("argument `{0}` must be a boolean")]
+    ExpectedBoolean(String),
+    #[error("argument `{0}` must be a string or a number")]
+    ExpectedScalar(String),
+    #[error("{0}")]
+    Invalid(clap::Error),
+}
+
+impl Catalog {
+    pub(super) fn from_cli() -> Self {
+        let mut root = Cli::command();
+        root.build();
+        let mut entries = Vec::new();
+        collect(&root, &mut Vec::new(), &mut entries);
+        Self { entries }
+    }
+
+    pub(super) fn tools(&self) -> Vec<Tool> {
+        self.entries
+            .iter()
+            .map(|entry| entry.tool.clone())
+            .collect()
+    }
+
+    pub(super) fn find(&self, name: &str) -> Option<&Entry> {
+        self.entries.iter().find(|entry| entry.tool.name == name)
+    }
+}
+
+fn collect(command: &clap::Command, path: &mut Vec<String>, entries: &mut Vec<Entry>) {
+    for subcommand in command.get_subcommands() {
+        // Clap generates a `help` subcommand at every level that has subcommands.
+        if subcommand.get_name() == "help" {
+            continue;
+        }
+        path.push(subcommand.get_name().to_owned());
+        if !EXCLUDED_PATHS.iter().any(|excluded| excluded == path) {
+            if subcommand.has_subcommands() {
+                collect(subcommand, path, entries);
+            } else {
+                entries.push(Entry::new(subcommand, path.clone()));
+            }
+        }
+        path.pop();
+    }
+}
+
+impl Entry {
+    fn new(command: &clap::Command, path: Vec<String>) -> Self {
+        let exposed: Vec<&clap::Arg> = command
+            .get_arguments()
+            .filter(|argument| is_exposed(argument))
+            .collect();
+        let mutates = exposed
+            .iter()
+            .any(|argument| argument.get_id() == DRY_RUN_ARGUMENT);
+
+        let mut properties = JsonObject::new();
+        let mut required = Vec::new();
+        for argument in &exposed {
+            let id = argument.get_id().as_str();
+            properties.insert(id.to_owned(), property_schema(argument));
+            if argument.is_required_set() {
+                required.push(Value::from(id));
+            }
+        }
+        let mut input_schema = JsonObject::new();
+        input_schema.insert("type".to_owned(), Value::from("object"));
+        input_schema.insert("properties".to_owned(), Value::Object(properties));
+        if !required.is_empty() {
+            input_schema.insert("required".to_owned(), Value::Array(required));
+        }
+        input_schema.insert("additionalProperties".to_owned(), Value::Bool(false));
+
+        let mut tool = Tool::new(
+            path.join("_"),
+            tool_description(command, mutates),
+            Arc::new(input_schema),
+        );
+        let title = format!("venmo {}", path.join(" "));
+        tool.title = Some(title.clone());
+        let annotations = ToolAnnotations::with_title(title).open_world(true);
+        tool.annotations = Some(if mutates {
+            annotations
+                .read_only(false)
+                .destructive(true)
+                .idempotent(false)
+        } else {
+            annotations.read_only(true)
+        });
+
+        let arguments = exposed.into_iter().map(Argument::new).collect();
+        Self {
+            tool,
+            path,
+            arguments,
+        }
+    }
+
+    /// Parses tool-call arguments through the CLI parser into the command the CLI would run.
+    pub(super) fn command(&self, arguments: Option<&JsonObject>) -> Result<Command, ArgumentError> {
+        let mut argv = Vec::with_capacity(self.path.len() + self.arguments.len() + 2);
+        argv.push("venmo".to_owned());
+        argv.extend(self.path.iter().cloned());
+        let mut positionals = Vec::new();
+
+        for (key, value) in arguments.into_iter().flatten() {
+            let argument = self
+                .arguments
+                .iter()
+                .find(|argument| argument.id == *key)
+                .ok_or_else(|| ArgumentError::Unknown(key.clone()))?;
+            match (&argument.kind, value) {
+                (_, Value::Null) | (ArgumentKind::Flag { .. }, Value::Bool(false)) => {}
+                (ArgumentKind::Flag { long }, Value::Bool(true)) => argv.push(format!("--{long}")),
+                (ArgumentKind::Flag { .. }, _) => {
+                    return Err(ArgumentError::ExpectedBoolean(key.clone()));
+                }
+                // `=` keeps values that begin with `-` from being read as flags.
+                (ArgumentKind::Option { long }, value) => {
+                    argv.push(format!("--{long}={}", scalar(key, value)?));
+                }
+                (ArgumentKind::Positional { index }, value) => {
+                    positionals.push((*index, scalar(key, value)?));
+                }
+            }
+        }
+
+        // Clap reports positionals by position; naming a missing one keeps later values from
+        // shifting into its slot and producing a misleading parse error.
+        if let Some(missing) = self.arguments.iter().find(|argument| {
+            argument.required
+                && arguments
+                    .and_then(|arguments| arguments.get(&argument.id))
+                    .is_none_or(Value::is_null)
+        }) {
+            return Err(ArgumentError::Missing(missing.id.clone()));
+        }
+
+        if !positionals.is_empty() {
+            positionals.sort_unstable_by_key(|(index, _)| *index);
+            // `--` keeps positional values that begin with `-` literal, such as a note.
+            argv.push("--".to_owned());
+            argv.extend(positionals.into_iter().map(|(_, value)| value));
+        }
+
+        Cli::try_parse_from(argv)
+            .map(|cli| cli.command)
+            .map_err(ArgumentError::Invalid)
+    }
+}
+
+impl Argument {
+    fn new(argument: &clap::Arg) -> Self {
+        let long = || argument.get_long().unwrap_or_default().to_owned();
+        let kind = if argument.is_positional() {
+            ArgumentKind::Positional {
+                index: argument.get_index().unwrap_or_default(),
+            }
+        } else if is_flag(argument) {
+            ArgumentKind::Flag { long: long() }
+        } else {
+            ArgumentKind::Option { long: long() }
+        };
+        Self {
+            id: argument.get_id().as_str().to_owned(),
+            required: argument.is_required_set(),
+            kind,
+        }
+    }
+}
+
+fn is_exposed(argument: &clap::Arg) -> bool {
+    !argument.is_hide_set()
+        && !EXCLUDED_ARGUMENTS.contains(&argument.get_id().as_str())
+        && !matches!(
+            argument.get_action(),
+            ArgAction::Help | ArgAction::HelpShort | ArgAction::HelpLong | ArgAction::Version
+        )
+}
+
+fn is_flag(argument: &clap::Arg) -> bool {
+    matches!(argument.get_action(), ArgAction::SetTrue)
+}
+
+fn property_schema(argument: &clap::Arg) -> Value {
+    let description = argument
+        .get_long_help()
+        .or_else(|| argument.get_help())
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    if is_flag(argument) {
+        return json!({ "type": "boolean", "default": false, "description": description });
+    }
+    let mut schema = JsonObject::new();
+    schema.insert("type".to_owned(), Value::from("string"));
+    schema.insert("description".to_owned(), Value::from(description));
+    let choices: Vec<Value> = argument
+        .get_possible_values()
+        .iter()
+        .filter(|value| !value.is_hide_set())
+        .map(|value| Value::from(value.get_name()))
+        .collect();
+    if !choices.is_empty() {
+        schema.insert("enum".to_owned(), Value::Array(choices));
+    }
+    if let [default] = argument.get_default_values() {
+        schema.insert(
+            "default".to_owned(),
+            Value::from(default.to_string_lossy().into_owned()),
+        );
+    }
+    Value::Object(schema)
+}
+
+fn tool_description(command: &clap::Command, mutates: bool) -> String {
+    let mut description = command
+        .get_about()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    if let Some(details) = command.get_after_long_help() {
+        description.push_str("\n\n");
+        description.push_str(&details.to_string());
+    }
+    if mutates {
+        description.push_str("\n\n");
+        description.push_str(MUTATION_GUIDANCE);
+    }
+    description
+}
+
+/// Accepts JSON numbers for numeric options such as `limit`; the CLI parser validates the text.
+fn scalar(key: &str, value: &Value) -> Result<String, ArgumentError> {
+    match value {
+        Value::String(text) => Ok(text.clone()),
+        Value::Number(number) => Ok(number.to_string()),
+        _ => Err(ArgumentError::ExpectedScalar(key.to_owned())),
+    }
+}
+
+#[cfg(test)]
+mod tests;

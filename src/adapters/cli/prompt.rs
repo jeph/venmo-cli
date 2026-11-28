@@ -31,6 +31,15 @@ impl TerminalCapabilities {
         }
     }
 
+    /// Capabilities of a frontend without a terminal, such as one MCP tool call.
+    #[must_use]
+    pub(super) const fn non_interactive() -> Self {
+        Self {
+            stdin_is_terminal: false,
+            stderr_is_terminal: false,
+        }
+    }
+
     #[must_use]
     pub(super) fn from_process() -> Self {
         Self {

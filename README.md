@@ -18,6 +18,7 @@ requests and social activity, complete SMS 2FA challenges, and automate safely w
 - [Command overview](#command-overview)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Using venmo-cli with AI assistants (MCP)](#using-venmo-cli-with-ai-assistants-mcp)
 - [Troubleshooting](#troubleshooting)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
@@ -57,6 +58,7 @@ the Venmo experience from the terminal:
 | `venmo activity` | Browse activity and manage comments, likes, and emoji reactions. |
 | `venmo users` | Search for users or inspect a profile. |
 | `venmo friends` | Browse friend lists and add or remove friends. |
+| `venmo mcp` | Serve the other commands as tools to MCP clients such as Claude Code, Codex, or Cursor. |
 
 ## Installation
 
@@ -292,6 +294,122 @@ $ venmo balance --json
 ```
 
 Successful results go to stdout. Failures go to stderr.
+
+## Using venmo-cli with AI assistants (MCP)
+
+The [Model Context Protocol](https://modelcontextprotocol.io) (MCP) is how AI assistants such as
+Claude Code, Claude Desktop, Codex, and Cursor connect to outside tools. Running `venmo mcp` lets
+your assistant use venmo-cli directly, so you can ask "What's my Venmo balance?" or "Request $12
+from @alice for lunch" in plain language. The assistant runs the same commands, with the same
+checks, that you would run in a terminal.
+
+Your assistant never sees your Venmo login. You sign in once in a terminal, and the MCP server uses
+the credential already stored on your computer.
+
+### Setting it up
+
+1. [Install venmo-cli](#installation) and sign in from a terminal:
+
+   ```sh
+   venmo auth login
+   venmo auth status
+   ```
+
+2. Add the server to your assistant. Each assistant has its own way of doing this.
+
+   **Claude Code:** run this once. `--scope user` makes Venmo available in every project; leave it
+   out to add it to the current project only.
+
+   ```sh
+   claude mcp add --scope user venmo -- venmo mcp
+   ```
+
+   **Codex:** add these lines to `~/.codex/config.toml`:
+
+   ```toml
+   [mcp_servers.venmo]
+   command = "venmo"
+   args = ["mcp"]
+   ```
+
+   **Claude Desktop, Cursor, and most other assistants:** add a `venmo` entry to the assistant's
+   MCP configuration file. For Claude Desktop that file is
+   `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS and
+   `%APPDATA%\Claude\claude_desktop_config.json` on Windows. For Cursor it is `~/.cursor/mcp.json`.
+
+   ```json
+   {
+     "mcpServers": {
+       "venmo": {
+         "command": "/opt/homebrew/bin/venmo",
+         "args": ["mcp"]
+       }
+     }
+   }
+   ```
+
+   Desktop apps often don't load your shell's `PATH`, so they may not find a plain `venmo`. Replace
+   `/opt/homebrew/bin/venmo` with the path that `which venmo` prints (`where.exe venmo` on Windows,
+   writing each `\` in the path as `\\`). Restart the app after editing its configuration.
+
+3. Ask your assistant something that only reads your account, such as "What's my Venmo balance?",
+   to confirm the connection works.
+
+### What your assistant can do
+
+Your assistant can use every venmo-cli command except `auth login` and `auth logout`. It can check
+your balance and funding sources, look people up, browse activity, friends, and requests, and, if
+you approve, send payments, create or answer requests, transfer money to your bank, and manage
+friends, comments, and reactions.
+
+Each command appears to the assistant as a tool named after it, such as `balance`, `pay_user`, or
+`requests_list`. The tools take the same options as the commands, with dashes replaced by
+underscores (`--dry-run` becomes `dry_run`), and return the same results as `--json`.
+
+### Keeping money movements under your control
+
+Before sending money or changing your account, the assistant is told to run a preview first and
+show you exactly what will happen: who receives the money, how much, and which funding source pays
+for it. The action only happens when the assistant repeats the call with confirmation turned on.
+
+The assistant can turn that confirmation on by itself, so your real safeguard is your assistant's
+own approval prompt. Most assistants ask before running a tool unless you have told them to always
+allow it. Do not choose "always allow" for the tools that change your account:
+
+- Money: `pay_user`, `requests_create`, `requests_accept`, and `transfer_out`
+- Requests: `requests_decline` and `requests_cancel`
+- Friends: `friends_add` and `friends_remove`
+- Social: `activity_comments_add`, `activity_comments_remove`, `activity_reactions_add`, and
+  `activity_reactions_remove`
+
+venmo-cli labels these tools as ones that change data, but assistants are not required to act on
+that label, so check your assistant's permission settings.
+
+If a payment fails partway, the assistant is told not to retry it automatically. When the result
+is uncertain, check your activity in the Venmo app before trying again.
+
+### Limits
+
+- **SMS verification:** if Venmo asks for a text-message code before a payment or request, your
+  assistant cannot complete it. Run the same command in your own terminal; the assistant can tell
+  you which one. Never paste the code into the chat.
+- **Expired sign-in:** if the assistant reports that you need to sign in again, run
+  `venmo auth login` in a terminal. You don't need to restart the assistant.
+- **Stopping the assistant mid-task:** stopping your assistant while it is sending a payment does
+  not stop the payment. venmo-cli lets it finish so that its result is known. If you quit the
+  assistant app entirely while a payment is being sent, check the Venmo app to see whether it went
+  through.
+
+### Troubleshooting MCP
+
+- **The assistant can't start the server:** use the full path to `venmo` in its configuration, as
+  described in step 2.
+- **You need more detail about a failure:** add `--debug` before `mcp`, for example
+  `"args": ["--debug", "mcp"]`. Diagnostics go to the assistant's MCP logs and leave out
+  credentials, usernames, notes, and amounts.
+- **On Linux, the server can't find your sign-in:** if you signed in from your desktop session,
+  venmo-cli stored the credential in the desktop keyring, which is not reachable from outside that
+  session. Start the assistant from the same desktop session, not over SSH or as a system service.
 
 ## Troubleshooting
 

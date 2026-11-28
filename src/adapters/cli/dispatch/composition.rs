@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{self, Write};
 
 use super::{auth, reads, writes};
 use crate::adapters::credentials::{CredentialAccessPurpose, CredentialStore};
@@ -12,7 +12,8 @@ use super::super::args::{
 use super::super::command::OutputFormat;
 use super::super::error::AppError;
 use super::super::failure::CliFailure;
-use super::super::output::{OutputSession, TimestampFormatter};
+use super::super::mcp::{self, ToolFuture, ToolRun};
+use super::super::output::{OutputSession, TimestampFormatter, write_cli_failure};
 use super::super::prompt::{DialoguerPrompt, TerminalCapabilities};
 
 /// A deliberately small, stateless production factory. Each method is called only from the
@@ -85,6 +86,7 @@ where
     let result: Result<(), AppError> = async {
         match command {
             Command::Auth(args) => auth::run_production(args, provider, &mut output).await,
+            Command::Mcp => mcp::serve(execute_tool).await,
             Command::Users(args) => match args.operation {
                 UsersOperation::Search(args) => {
                     let (store, api) = provider.credential_store_and_api()?;
@@ -358,4 +360,39 @@ where
     }
     .await;
     result.map_err(|error| output.into_failure(error))
+}
+
+/// Runs one MCP tool call as the equivalent `--json` command without a terminal, so
+/// confirmations and SMS verification fail instead of prompting.
+fn execute_tool(command: Command) -> ToolFuture {
+    Box::pin(async move {
+        let command_name = super::debug_command_name(&command);
+        super::trace_command_started(command_name);
+        let mut envelope = Vec::new();
+        let result = run_production(
+            command,
+            OutputFormat::Json,
+            &mut envelope,
+            &mut io::sink(),
+            TerminalCapabilities::non_interactive(),
+        )
+        .await;
+        super::trace_command_result(command_name, &result);
+        match result {
+            Ok(()) => ToolRun {
+                succeeded: true,
+                envelope,
+            },
+            Err(failure) => {
+                envelope.clear();
+                if write_cli_failure(&mut envelope, &failure).is_err() {
+                    envelope.clear();
+                }
+                ToolRun {
+                    succeeded: false,
+                    envelope,
+                }
+            }
+        }
+    })
 }

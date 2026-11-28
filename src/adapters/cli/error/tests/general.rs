@@ -31,6 +31,7 @@ enum AppErrorVariant {
     RuntimeInitialization,
     SignalInitialization,
     StateSignalInitialization,
+    McpServer,
     FinancialWriteInterruptedUnknown,
     StateWriteInterruptedUnknown,
     ApiInitialization,
@@ -85,6 +86,9 @@ fn every_app_error_variant_has_a_complete_deliberate_classification() {
         },
         AppError::StateSignalInitialization {
             source: io::Error::other("synthetic state signal failure"),
+        },
+        AppError::McpServer {
+            source: Box::new(io::Error::other("synthetic MCP transport failure")),
         },
         AppError::FinancialWriteInterruptedUnknown,
         AppError::StateWriteInterruptedUnknown,
@@ -173,6 +177,7 @@ fn every_app_error_variant_has_a_complete_deliberate_classification() {
             AppErrorVariant::StateSignalInitialization,
             ErrorCategory::Internal,
         ),
+        classification(AppErrorVariant::McpServer, ErrorCategory::Internal),
         classification(
             AppErrorVariant::FinancialWriteInterruptedUnknown,
             ErrorCategory::AmbiguousWrite,
@@ -259,6 +264,7 @@ const fn variant(error: &AppError) -> AppErrorVariant {
         AppError::RuntimeInitialization { .. } => AppErrorVariant::RuntimeInitialization,
         AppError::SignalInitialization { .. } => AppErrorVariant::SignalInitialization,
         AppError::StateSignalInitialization { .. } => AppErrorVariant::StateSignalInitialization,
+        AppError::McpServer { .. } => AppErrorVariant::McpServer,
         AppError::FinancialWriteInterruptedUnknown => {
             AppErrorVariant::FinancialWriteInterruptedUnknown
         }

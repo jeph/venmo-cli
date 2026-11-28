@@ -40,7 +40,7 @@ impl CredentialStore {
         {
             let fallback = XdgCredentialStore::production()
                 .map_err(|source| CredentialStoreSelectionError::Xdg { source })?;
-            return Self::select_with_probe(purpose, fallback, &DbusSecretServiceProbe);
+            Self::select_with_probe(purpose, fallback, &DbusSecretServiceProbe)
         }
 
         #[cfg(not(target_os = "linux"))]
@@ -158,7 +158,7 @@ impl CredentialDeleter for CredentialStore {
             } => {
                 #[cfg(target_os = "linux")]
                 {
-                    return delete_keyring_then_fallback(
+                    delete_keyring_then_fallback(
                         || {
                             native
                                 .delete_credential()
@@ -169,12 +169,14 @@ impl CredentialDeleter for CredentialStore {
                                 .delete_credential()
                                 .map_err(|source| CredentialStoreError::Xdg { source })
                         },
-                    );
+                    )
                 }
                 #[cfg(not(target_os = "linux"))]
-                native
-                    .delete_credential()
-                    .map_err(|source| CredentialStoreError::Keyring { source })
+                {
+                    native
+                        .delete_credential()
+                        .map_err(|source| CredentialStoreError::Keyring { source })
+                }
             }
             #[cfg(target_os = "linux")]
             Self::Xdg(store) => store
