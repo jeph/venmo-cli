@@ -4,7 +4,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::super::command::CommandId;
-use super::super::failure::{CliFailure, error_code};
+use super::super::error::ErrorCategory;
+use super::super::failure::{CliFailure, FailureOutcome, category_code, error_code};
 
 #[derive(Serialize)]
 struct SuccessEnvelope<'a, T: ?Sized> {
@@ -24,7 +25,7 @@ struct ErrorBody<'a> {
 
 #[derive(Serialize)]
 struct FailureEnvelope<'a> {
-    command: &'static str,
+    command: &'a str,
     ok: bool,
     error: ErrorBody<'a>,
     context: Option<FailureContext<'a>>,
@@ -67,6 +68,32 @@ pub(super) fn write_failure(writer: &mut impl Write, failure: &CliFailure) -> io
             },
             context: failure.plan.as_ref().map(|plan| FailureContext { plan }),
             partial_result: failure.partial_result.as_ref(),
+        },
+    )
+}
+
+/// Writes the failure envelope for a request rejected before a command could be formed, such as
+/// an MCP tool call whose arguments the CLI parser refuses.
+pub(crate) fn write_usage_failure(
+    writer: &mut impl Write,
+    command: &str,
+    message: &str,
+) -> io::Result<()> {
+    let category = ErrorCategory::Usage;
+    write_compact(
+        writer,
+        &FailureEnvelope {
+            command,
+            ok: false,
+            error: ErrorBody {
+                code: category_code(category),
+                category: category.as_str(),
+                message,
+                exit_code: category.exit_code(),
+                outcome: FailureOutcome::NotPerformed.as_str(),
+            },
+            context: None,
+            partial_result: None,
         },
     )
 }

@@ -92,18 +92,23 @@ pub(crate) fn error_code(error: &AppError) -> &'static str {
         AppError::AuthLogin {
             source: LoginError::IssuedCredentialStorageStateUnknown { .. },
         } => "credential_state_unknown",
-        _ => match error.category() {
-            ErrorCategory::Usage => "usage_error",
-            ErrorCategory::Cancelled => "cancelled",
-            ErrorCategory::Credential => "credential_error",
-            ErrorCategory::Authentication => "authentication_required",
-            ErrorCategory::Network => "network_error",
-            ErrorCategory::Timeout => "timeout",
-            ErrorCategory::Api => "api_rejected",
-            ErrorCategory::ApiContract => "api_contract_violation",
-            ErrorCategory::AmbiguousWrite => "write_outcome_unknown",
-            ErrorCategory::Internal => "internal_error",
-        },
+        _ => category_code(error.category()),
+    }
+}
+
+pub(crate) const fn category_code(category: ErrorCategory) -> &'static str {
+    match category {
+        ErrorCategory::Usage => "usage_error",
+        ErrorCategory::NotFound => "not_found",
+        ErrorCategory::Cancelled => "cancelled",
+        ErrorCategory::Credential => "credential_error",
+        ErrorCategory::Authentication => "authentication_required",
+        ErrorCategory::Network => "network_error",
+        ErrorCategory::Timeout => "timeout",
+        ErrorCategory::Api => "api_rejected",
+        ErrorCategory::ApiContract => "api_contract_violation",
+        ErrorCategory::AmbiguousWrite => "write_outcome_unknown",
+        ErrorCategory::Internal => "internal_error",
     }
 }
 

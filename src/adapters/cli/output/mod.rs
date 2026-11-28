@@ -19,6 +19,7 @@ pub(super) use activity::{
 };
 pub(super) use auth::{write_auth_status, write_logout_report, write_password_login_report};
 pub use error::{write_cli_failure, write_error};
+pub(super) use json::write_usage_failure;
 pub(super) use people::{
     write_friends, write_friendship_details, write_friendship_result, write_user_info,
     write_user_search,

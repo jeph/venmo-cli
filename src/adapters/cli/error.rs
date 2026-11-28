@@ -27,6 +27,7 @@ use crate::shared::{ApiFailureKind, ApplicationFailureKind, ReadFailureKind};
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ErrorCategory {
     Usage,
+    NotFound,
     Cancelled,
     Credential,
     Authentication,
@@ -43,7 +44,7 @@ impl ErrorCategory {
     pub const fn exit_code(self) -> u8 {
         match self {
             Self::AmbiguousWrite => 3,
-            Self::Usage => 2,
+            Self::Usage | Self::NotFound => 2,
             Self::Cancelled
             | Self::Credential
             | Self::Authentication
@@ -59,6 +60,7 @@ impl ErrorCategory {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Usage => "usage",
+            Self::NotFound => "not_found",
             Self::Cancelled => "cancelled",
             Self::Credential => "credential",
             Self::Authentication => "authentication",
@@ -364,6 +366,7 @@ const fn application_failure_category(kind: ApplicationFailureKind) -> ErrorCate
     match kind {
         ApplicationFailureKind::Credential => ErrorCategory::Credential,
         ApplicationFailureKind::Usage => ErrorCategory::Usage,
+        ApplicationFailureKind::NotFound => ErrorCategory::NotFound,
         ApplicationFailureKind::Cancelled => ErrorCategory::Cancelled,
         ApplicationFailureKind::Api(kind) => api_failure_category(kind),
         ApplicationFailureKind::ApiContract => ErrorCategory::ApiContract,

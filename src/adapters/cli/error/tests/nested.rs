@@ -41,7 +41,7 @@ fn user_and_request_info_error_variants_have_exhaustive_cli_classifications() {
             UserInfoError::Lookup {
                 source: UserLookupError::UsernameNotFound,
             },
-            ErrorCategory::Usage,
+            ErrorCategory::NotFound,
         ),
     ];
     for (error, expected_category) in user_cases {
@@ -218,7 +218,7 @@ fn recipient_resolution_variants_have_deliberate_classes() {
         ),
         (
             RecipientResolutionError::UsernameNotFound,
-            ApplicationFailureKind::Usage,
+            ApplicationFailureKind::NotFound,
         ),
         (
             RecipientResolutionError::AmbiguousUsername,
