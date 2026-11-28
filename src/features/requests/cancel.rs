@@ -58,7 +58,8 @@ pub enum CancelError {
     #[error(transparent)]
     Preflight(#[from] RequestMutationPreflightError),
     #[error(
-        "request cancellation confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "request cancellation {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
     #[error("request cancellation cancelled")]

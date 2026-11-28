@@ -58,7 +58,8 @@ pub enum DeclineError {
     #[error(transparent)]
     Preflight(#[from] RequestMutationPreflightError),
     #[error(
-        "request decline confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "request decline {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
     #[error("request decline cancelled")]

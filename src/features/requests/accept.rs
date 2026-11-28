@@ -105,7 +105,8 @@ pub enum AcceptError {
     #[error("the purchase-protection fee exceeded the request amount")]
     ProtectionFeeExceedsAmount,
     #[error(
-        "request acceptance confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "request acceptance {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
     #[error("request acceptance cancelled")]

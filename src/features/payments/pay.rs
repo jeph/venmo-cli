@@ -81,9 +81,7 @@ pub enum PayError {
     },
     #[error("the purchase-protection seller fee exceeded the payment amount")]
     ProtectionFeeExceedsAmount,
-    #[error(
-        "payment confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
-    )]
+    #[error("payment {}", super::confirmation::CONFIRMATION_REQUIRED)]
     ConfirmationRequired,
     #[error("payment cancelled")]
     ConfirmationDeclined,

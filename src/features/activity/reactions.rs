@@ -227,7 +227,8 @@ pub enum ActivityReactionMutationError {
     ReactionStateUnavailable,
 
     #[error(
-        "activity reaction confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "activity reaction change {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
 

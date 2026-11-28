@@ -60,7 +60,8 @@ pub enum RequestCreateError {
     #[error(transparent)]
     Preflight(#[from] PeerPreflightError),
     #[error(
-        "request creation confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "request creation {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
     #[error("request creation cancelled")]
