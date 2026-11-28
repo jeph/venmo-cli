@@ -188,3 +188,55 @@ fn malformed_tool_arguments_name_the_offending_argument() -> TestResult {
     assert_eq!(missing.to_string(), "missing required argument `username`");
     Ok(())
 }
+
+#[test]
+fn tool_descriptions_use_tool_names_instead_of_cli_syntax() -> TestResult {
+    let tools = Catalog::from_cli().tools();
+    let cli_commands: Vec<String> = tools
+        .iter()
+        .filter_map(|tool| {
+            tool.title
+                .as_deref()?
+                .strip_prefix("venmo ")
+                .map(str::to_owned)
+        })
+        .collect();
+    assert_eq!(cli_commands.len(), tools.len());
+    for tool in &tools {
+        let mut texts = vec![tool.description.as_deref().unwrap_or_default().to_owned()];
+        if let Some(Value::Object(properties)) = tool.input_schema.get("properties") {
+            texts.extend(
+                properties
+                    .values()
+                    .filter_map(|property| property["description"].as_str().map(str::to_owned)),
+            );
+        }
+        for text in texts {
+            let lowercase = text.to_lowercase();
+            for cli_only in [
+                "--",
+                "exit code",
+                "terminal",
+                "stdin",
+                "confirmation defaults",
+                "subcommand",
+            ] {
+                assert!(!lowercase.contains(cli_only), "{}: {text}", tool.name);
+            }
+            for command in &cli_commands {
+                assert!(
+                    !text.contains(&format!("`{command}`")),
+                    "{}: {text}",
+                    tool.name
+                );
+            }
+            let placeholder = text
+                .split(|character: char| !character.is_alphanumeric() && character != '_')
+                .find(|word| {
+                    word.len() >= 4 && word.chars().all(|c| c.is_ascii_uppercase() || c == '_')
+                });
+            assert_eq!(placeholder, None, "{}: {text}", tool.name);
+        }
+    }
+    Ok(())
+}

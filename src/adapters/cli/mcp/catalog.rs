@@ -21,7 +21,19 @@ const EXCLUDED_ARGUMENTS: &[&str] = &["debug", "json"];
 
 const DRY_RUN_ARGUMENT: &str = "dry_run";
 
-const MUTATION_GUIDANCE: &str = "Changes Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.";
+const YES_ARGUMENT: &str = "yes";
+
+/// Replaces the CLI's "skip the confirmation prompt" help: a tool call never prompts, so `yes`
+/// is what performs the change.
+const YES_DESCRIPTION: &str =
+    "Perform the change. Set only after the user has approved the plan returned by a dry_run call.";
+
+const MUTATION_GUIDANCE: &str = "Changes Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.";
+
+/// CLI help sentences containing these lowercase phrases describe terminal confirmation, process
+/// exit codes, or retry advice keyed to them. None applies to a tool call, and
+/// `MUTATION_GUIDANCE` covers outcome handling instead.
+const CLI_ONLY_PHRASES: &[&str] = &["confirmation defaults to no", "exit code", "do not retry"];
 
 pub(super) struct Catalog {
     entries: Vec<Entry>,
@@ -63,8 +75,13 @@ impl Catalog {
     pub(super) fn from_cli() -> Self {
         let mut root = Cli::command();
         root.build();
-        let mut entries = Vec::new();
-        collect(&root, &mut Vec::new(), &mut entries);
+        let mut leaves = Vec::new();
+        collect(&root, &mut Vec::new(), &mut leaves);
+        let tool_paths: Vec<&[String]> = leaves.iter().map(|(_, path)| path.as_slice()).collect();
+        let entries = leaves
+            .iter()
+            .map(|(command, path)| Entry::new(command, path.clone(), &tool_paths))
+            .collect();
         Self { entries }
     }
 
@@ -80,7 +97,11 @@ impl Catalog {
     }
 }
 
-fn collect(command: &clap::Command, path: &mut Vec<String>, entries: &mut Vec<Entry>) {
+fn collect<'a>(
+    command: &'a clap::Command,
+    path: &mut Vec<String>,
+    leaves: &mut Vec<(&'a clap::Command, Vec<String>)>,
+) {
     for subcommand in command.get_subcommands() {
         // Clap generates a `help` subcommand at every level that has subcommands.
         if subcommand.get_name() == "help" {
@@ -89,9 +110,9 @@ fn collect(command: &clap::Command, path: &mut Vec<String>, entries: &mut Vec<En
         path.push(subcommand.get_name().to_owned());
         if !EXCLUDED_PATHS.iter().any(|excluded| excluded == path) {
             if subcommand.has_subcommands() {
-                collect(subcommand, path, entries);
+                collect(subcommand, path, leaves);
             } else {
-                entries.push(Entry::new(subcommand, path.clone()));
+                leaves.push((subcommand, path.clone()));
             }
         }
         path.pop();
@@ -99,7 +120,7 @@ fn collect(command: &clap::Command, path: &mut Vec<String>, entries: &mut Vec<En
 }
 
 impl Entry {
-    fn new(command: &clap::Command, path: Vec<String>) -> Self {
+    fn new(command: &clap::Command, path: Vec<String>, tool_paths: &[&[String]]) -> Self {
         let exposed: Vec<&clap::Arg> = command
             .get_arguments()
             .filter(|argument| is_exposed(argument))
@@ -107,12 +128,13 @@ impl Entry {
         let mutates = exposed
             .iter()
             .any(|argument| argument.get_id() == DRY_RUN_ARGUMENT);
+        let help = HelpRewriter::new(&exposed, tool_paths);
 
         let mut properties = JsonObject::new();
         let mut required = Vec::new();
         for argument in &exposed {
             let id = argument.get_id().as_str();
-            properties.insert(id.to_owned(), property_schema(argument));
+            properties.insert(id.to_owned(), property_schema(argument, &help));
             if argument.is_required_set() {
                 required.push(Value::from(id));
             }
@@ -127,7 +149,7 @@ impl Entry {
 
         let mut tool = Tool::new(
             path.join("_"),
-            tool_description(command, mutates),
+            tool_description(command, mutates, &help),
             Arc::new(input_schema),
         );
         let title = format!("venmo {}", path.join(" "));
@@ -236,12 +258,16 @@ fn is_flag(argument: &clap::Arg) -> bool {
     matches!(argument.get_action(), ArgAction::SetTrue)
 }
 
-fn property_schema(argument: &clap::Arg) -> Value {
-    let description = argument
-        .get_long_help()
-        .or_else(|| argument.get_help())
-        .map(ToString::to_string)
-        .unwrap_or_default();
+fn property_schema(argument: &clap::Arg, help: &HelpRewriter) -> Value {
+    let description = if argument.get_id() == YES_ARGUMENT {
+        YES_DESCRIPTION.to_owned()
+    } else {
+        argument
+            .get_long_help()
+            .or_else(|| argument.get_help())
+            .map(|text| help.rewrite(&text.to_string()))
+            .unwrap_or_default()
+    };
     if is_flag(argument) {
         return json!({ "type": "boolean", "default": false, "description": description });
     }
@@ -266,20 +292,100 @@ fn property_schema(argument: &clap::Arg) -> Value {
     Value::Object(schema)
 }
 
-fn tool_description(command: &clap::Command, mutates: bool) -> String {
+fn tool_description(command: &clap::Command, mutates: bool, help: &HelpRewriter) -> String {
     let mut description = command
         .get_about()
-        .map(ToString::to_string)
+        .map(|text| help.rewrite(&text.to_string()))
         .unwrap_or_default();
     if let Some(details) = command.get_after_long_help() {
-        description.push_str("\n\n");
-        description.push_str(&details.to_string());
+        let details = help.rewrite(&details.to_string());
+        if !details.is_empty() {
+            description.push_str("\n\n");
+            description.push_str(&details);
+        }
     }
     if mutates {
         description.push_str("\n\n");
         description.push_str(MUTATION_GUIDANCE);
     }
     description
+}
+
+/// Rewrites one command's CLI help for tool descriptions. CLI syntax becomes MCP names, so
+/// `` `--source` `` reads `` `source` ``, a positional placeholder such as `REACTION` reads
+/// `` `reaction` ``, and `` `activity list` `` or `` `venmo pay options` `` read as tool names.
+/// Sentences containing `CLI_ONLY_PHRASES` are dropped.
+struct HelpRewriter {
+    /// Literal CLI spellings and their tool-call replacements.
+    literals: Vec<(String, String)>,
+    /// Positional placeholders, replaced only as whole words.
+    placeholders: Vec<(String, String)>,
+}
+
+impl HelpRewriter {
+    fn new(arguments: &[&clap::Arg], tool_paths: &[&[String]]) -> Self {
+        let mut literals = Vec::new();
+        let mut placeholders = Vec::new();
+        for argument in arguments {
+            let id = argument.get_id().as_str();
+            if let Some(long) = argument.get_long() {
+                literals.push((format!("`--{long}`"), format!("`{id}`")));
+            }
+            if argument.is_positional() {
+                for name in argument.get_value_names().into_iter().flatten() {
+                    placeholders.push((name.to_string(), format!("`{id}`")));
+                }
+            }
+        }
+        for path in tool_paths {
+            let command = path.join(" ");
+            let tool = format!("`{}`", path.join("_"));
+            literals.push((format!("`venmo {command}`"), tool.clone()));
+            literals.push((format!("`{command}`"), tool));
+        }
+        literals.push(("This subcommand".to_owned(), "This tool".to_owned()));
+        Self {
+            literals,
+            placeholders,
+        }
+    }
+
+    fn rewrite(&self, text: &str) -> String {
+        let mut rewritten: String = text
+            .split_inclusive(". ")
+            .filter(|sentence| {
+                let sentence = sentence.to_lowercase();
+                !CLI_ONLY_PHRASES
+                    .iter()
+                    .any(|phrase| sentence.contains(phrase))
+            })
+            .collect();
+        rewritten.truncate(rewritten.trim_end().len());
+        for (from, to) in &self.literals {
+            rewritten = rewritten.replace(from.as_str(), to);
+        }
+        for (from, to) in &self.placeholders {
+            rewritten = replace_word(&rewritten, from, to);
+        }
+        rewritten
+    }
+}
+
+fn replace_word(text: &str, word: &str, replacement: &str) -> String {
+    let is_boundary = |character: Option<char>| {
+        character.is_none_or(|character| !character.is_alphanumeric() && character != '_')
+    };
+    let mut replaced = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(word) {
+        replaced.push_str(&rest[..start]);
+        rest = &rest[start + word.len()..];
+        let whole_word =
+            is_boundary(replaced.chars().next_back()) && is_boundary(rest.chars().next());
+        replaced.push_str(if whole_word { replacement } else { word });
+    }
+    replaced.push_str(rest);
+    replaced
 }
 
 /// Accepts JSON numbers for numeric options such as `limit`; the CLI parser validates the text.
