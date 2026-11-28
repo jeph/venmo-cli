@@ -349,7 +349,7 @@ the credential already stored on your computer.
    ```
 
    Desktop apps often don't load your shell's `PATH`, so they may not find a plain `venmo`. Replace
-   `/opt/homebrew/bin/venmo` with the path that `which venmo` prints (`where venmo` on Windows,
+   `/opt/homebrew/bin/venmo` with the path that `which venmo` prints (`where.exe venmo` on Windows,
    writing each `\` in the path as `\\`). Restart the app after editing its configuration.
 
 3. Ask your assistant something that only reads your account, such as "What's my Venmo balance?",
