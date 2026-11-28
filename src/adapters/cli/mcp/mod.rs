@@ -11,7 +11,7 @@ use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
 };
-use rmcp::service::RequestContext;
+use rmcp::service::{RequestContext, ServerInitializeError};
 use rmcp::{ErrorData as McpError, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 use tokio::sync::RwLock;
@@ -120,7 +120,9 @@ pub(super) async fn serve(execute: ToolExecutor) -> Result<(), AppError> {
     };
 
     let running = tokio::select! {
-        running = server.serve(rmcp::transport::stdio()) => running.map_err(server_error)?,
+        running = server.serve(rmcp::transport::stdio()) => {
+            running.map_err(|error| server_error(initialization_failure(&error)))?
+        }
         signal = &mut shutdown => return signal.map_err(server_error),
     };
     let cancel = running.cancellation_token();
@@ -135,6 +137,20 @@ pub(super) async fn serve(execute: ToolExecutor) -> Result<(), AppError> {
     };
     drop(calls.write().await);
     result
+}
+
+/// Describes a failed handshake without rmcp's own message, which can quote the client's
+/// entire first message, including tool arguments such as payment notes.
+fn initialization_failure(error: &ServerInitializeError) -> &'static str {
+    match error {
+        ServerInitializeError::ExpectedInitializeRequest(_) => {
+            "the client sent another message before initializing the session"
+        }
+        ServerInitializeError::ConnectionClosed(_) => {
+            "the client disconnected before initializing the session"
+        }
+        _ => "the session could not be initialized",
+    }
 }
 
 fn server_error(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> AppError {

@@ -141,6 +141,35 @@ fn serves_cli_commands_as_tools_and_exits_when_the_client_disconnects() -> TestR
     Ok(())
 }
 
+#[test]
+fn a_handshake_failure_does_not_echo_client_messages() -> TestResult {
+    let sentinel = "sentinel-payment-note";
+    let mut child = Command::new(env!("CARGO_BIN_EXE_venmo"))
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let mut stdin = child.stdin.take().ok_or("missing stdin")?;
+    // rmcp rejects any message other than `initialize` here and quotes it in its error.
+    writeln!(
+        stdin,
+        "{}",
+        json!({ "jsonrpc": "2.0", "id": 7, "result": { "note": sentinel } })
+    )?;
+    drop(stdin);
+    let output = child.wait_with_output()?;
+    let stderr = String::from_utf8(output.stderr)?;
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr.contains("before initializing the session"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains(sentinel), "{stderr}");
+    Ok(())
+}
+
 #[cfg(unix)]
 #[test]
 fn shuts_down_on_terminate_while_waiting_for_client_input() -> TestResult {
