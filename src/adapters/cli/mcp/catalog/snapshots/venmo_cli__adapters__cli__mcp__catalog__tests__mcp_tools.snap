@@ -396,17 +396,21 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_comments_remove",
     "title": "venmo activity comments remove",
-    "description": "Remove one comment by its canonical comment ID\n\nVenmo authorizes removal from the comment ID alone. The CLI cannot preflight the parent activity, authorship, or comment text and cannot reconcile absence without an activity ID. The command never retries automatically.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Remove one comment from an activity record\n\nThe command reads the activity first and fails if the comment is not on it, so `dry_run` reports a missing comment. After the removal it reads the activity again to confirm the comment is gone. It never retries automatically.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "activity_id": {
+          "description": "Canonical ID of the activity the comment is on",
+          "type": "string"
+        },
         "comment_id": {
-          "description": "Canonical comment ID shown by `activity_info`",
+          "description": "Canonical comment ID shown by `activity_comments_list`",
           "type": "string"
         },
         "dry_run": {
           "default": false,
-          "description": "Show the exact deletion intent without removing the comment",
+          "description": "Complete preflight and show details without removing the comment",
           "type": "boolean"
         },
         "yes": {
@@ -416,6 +420,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         }
       },
       "required": [
+        "activity_id",
         "comment_id"
       ],
       "type": "object"

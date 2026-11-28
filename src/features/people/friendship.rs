@@ -193,7 +193,8 @@ pub enum FriendshipMutationError {
     IncomingRequestRequiresSeparateAction,
 
     #[error(
-        "friendship confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "friendship change {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
 

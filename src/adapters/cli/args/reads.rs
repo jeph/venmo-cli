@@ -102,7 +102,7 @@ pub enum ActivityCommentsOperation {
     /// Add a comment to one activity record.
     Add(ActivityCommentAddArgs),
 
-    /// Remove one comment by its canonical comment ID.
+    /// Remove one comment from an activity record.
     Remove(ActivityCommentRemoveArgs),
 }
 
@@ -145,10 +145,14 @@ pub struct ActivityCommentAddArgs {
 
 #[derive(Args, Clone, Debug, Eq, PartialEq)]
 #[command(
-    after_long_help = "Venmo authorizes removal from the comment ID alone. The CLI cannot preflight the parent activity, authorship, or comment text and cannot reconcile absence without an activity ID. The command never retries automatically. Exit code 3 means the removal outcome must be verified independently."
+    after_long_help = "The command reads the activity first and fails if the comment is not on it, so `--dry-run` reports a missing comment. After the removal it reads the activity again to confirm the comment is gone. It never retries automatically. Exit code 3 means the removal outcome must be verified independently."
 )]
 pub struct ActivityCommentRemoveArgs {
-    /// Canonical comment ID shown by `activity info`.
+    /// Canonical ID of the activity the comment is on.
+    #[arg(value_name = "ACTIVITY_ID")]
+    pub activity_id: ActivityId,
+
+    /// Canonical comment ID shown by `activity comments list`.
     #[arg(value_name = "COMMENT_ID")]
     pub comment_id: ActivityCommentId,
 
@@ -156,7 +160,7 @@ pub struct ActivityCommentRemoveArgs {
     #[arg(long, conflicts_with = "dry_run")]
     pub yes: bool,
 
-    /// Show the exact deletion intent without removing the comment.
+    /// Complete preflight and show details without removing the comment.
     #[arg(long, conflicts_with = "yes")]
     pub dry_run: bool,
 }

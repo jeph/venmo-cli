@@ -193,7 +193,7 @@ Manage comments and reactions on visible activity:
 ```sh
 venmo activity comments list <ACTIVITY_ID> [--limit <N>] [--offset <N>]
 venmo activity comments add <ACTIVITY_ID> <MESSAGE>
-venmo activity comments remove <COMMENT_ID>
+venmo activity comments remove <ACTIVITY_ID> <COMMENT_ID>
 venmo activity reactions list <ACTIVITY_ID>
 venmo activity reactions add <ACTIVITY_ID> "❤️"
 venmo activity reactions remove <ACTIVITY_ID> like

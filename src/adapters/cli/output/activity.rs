@@ -400,23 +400,28 @@ pub(crate) fn write_activity_reaction_details(
 pub(crate) fn write_activity_comment_removal_details(
     writer: &mut impl Write,
     response: &impl HumanSource<ActivityCommentRemovalPlan>,
+    timestamps: &TimestampFormatter,
 ) -> io::Result<()> {
     let plan = response.human_source();
+    let activity = plan.activity();
     writeln!(writer, "Activity comment removal details:")?;
     writeln!(writer, "  Action: remove activity comment")?;
     writeln!(
         writer,
-        "  Comment ID: {}",
-        sanitize_terminal_text(plan.comment_id().as_str())
+        "  Activity ID: {}",
+        sanitize_terminal_text(activity.id().as_str())
     )?;
     writeln!(
         writer,
-        "  Preflight: parent activity, authorship, and comment text are not validated"
+        "  Activity time: {}",
+        timestamps.format(activity.occurred_at())?
     )?;
     writeln!(
         writer,
-        "  Reconciliation: verify independently with `activity info <ACTIVITY_ID>`"
+        "  Activity note: {}",
+        sanitize_terminal_text(activity.note().unwrap_or(""))
     )?;
+    write_activity_comment(writer, plan.comment(), timestamps)?;
     writeln!(writer, "  Automatic retries: disabled")
 }
 
@@ -428,14 +433,19 @@ pub(crate) fn write_activity_comment_removal_result(
     writeln!(writer, "Action: remove activity comment")?;
     writeln!(
         writer,
-        "Comment ID: {}",
-        sanitize_terminal_text(result.plan().comment_id().as_str())
+        "Activity ID: {}",
+        sanitize_terminal_text(result.activity().id().as_str())
     )?;
-    writeln!(writer, "Result: Comment removal accepted by Venmo")?;
     writeln!(
         writer,
-        "Verification: check the parent activity independently before retrying"
-    )
+        "Comment ID: {}",
+        sanitize_terminal_text(result.plan().comment().id().as_str())
+    )?;
+    writeln!(writer, "Result: Comment removed")?;
+    if let Some(comments) = result.activity().social().comments() {
+        writeln!(writer, "Comments: {}", comments.count())?;
+    }
+    Ok(())
 }
 
 pub(crate) fn write_activity_social_result(

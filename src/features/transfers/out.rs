@@ -96,7 +96,8 @@ pub enum TransferOutError {
     UnsupportedSpeed,
 
     #[error(
-        "transfer confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "transfer {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
 

@@ -353,8 +353,10 @@ impl<T: ApiTransport> VenmoApiClient<T> {
         &self,
         access_token: &AccessToken,
         device_id: &DeviceId,
+        current_user_id: &UserId,
+        activity_id: &ActivityId,
         comment_id: &ActivityCommentId,
-    ) -> Result<(), VenmoApiError> {
+    ) -> Result<ActivityDetail, VenmoApiError> {
         let path_segments = ["comments", comment_id.as_str()];
         let response = self
             .transport
@@ -367,7 +369,35 @@ impl<T: ApiTransport> VenmoApiClient<T> {
             return Err(VenmoApiError::ActivityCommentNotFound);
         }
         require_state_write_success(ACTIVITY_COMMENT_REMOVE_OPERATION, response)?;
-        Ok(())
+        let activity = self
+            .reconcile_activity_social(
+                access_token,
+                device_id,
+                current_user_id,
+                activity_id,
+                ACTIVITY_COMMENT_REMOVE_OPERATION,
+            )
+            .await?;
+        // Absence is proven only by a complete collection; a partial one may omit the comment.
+        let comments = activity
+            .social()
+            .comments()
+            .filter(|comments| comments.is_complete())
+            .ok_or(VenmoApiError::StateMutationOutcomeUnknown {
+                operation: ACTIVITY_COMMENT_REMOVE_OPERATION,
+                problem: "the refreshed activity did not provide its complete comments",
+            })?;
+        if comments
+            .items()
+            .iter()
+            .any(|comment| comment.id() == comment_id)
+        {
+            return Err(VenmoApiError::StateMutationOutcomeUnknown {
+                operation: ACTIVITY_COMMENT_REMOVE_OPERATION,
+                problem: "the refreshed activity still contains the comment",
+            });
+        }
+        Ok(activity)
     }
 
     async fn set_activity_reaction(
@@ -456,9 +486,17 @@ impl<T: ApiTransport> ActivityCommentRemovalApi for VenmoApiClient<T> {
         &'a self,
         access_token: &'a AccessToken,
         device_id: &'a DeviceId,
+        current_user_id: &'a UserId,
+        activity_id: &'a ActivityId,
         comment_id: &'a ActivityCommentId,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send + 'a {
-        self.delete_activity_comment(access_token, device_id, comment_id)
+    ) -> impl Future<Output = Result<ActivityDetail, Self::Error>> + Send + 'a {
+        self.delete_activity_comment(
+            access_token,
+            device_id,
+            current_user_id,
+            activity_id,
+            comment_id,
+        )
     }
 }
 
