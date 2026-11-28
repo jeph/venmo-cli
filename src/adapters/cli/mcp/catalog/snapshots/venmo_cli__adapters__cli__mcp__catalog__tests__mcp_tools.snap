@@ -36,7 +36,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "pay_user",
     "title": "venmo pay user",
-    "description": "Pay one person\n\nWithout `--source`, payment uses a peer-eligible Venmo balance source when the available balance covers the amount; otherwise it selects the unique default or sole eligible external peer method. `--source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. `--protect` explicitly tags an eligible personal-profile payment as a purchase; Venmo may deduct a seller fee, the tag generally cannot be removed, and tagging does not guarantee item coverage. Financial exit code 3 means the payment outcome must be verified independently. Do not retry; check `activity list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Pay one person\n\nWithout `source`, payment uses a peer-eligible Venmo balance source when the available balance covers the amount; otherwise it selects the unique default or sole eligible external peer method. `source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. `protect` explicitly tags an eligible personal-profile payment as a purchase; Venmo may deduct a seller fee, the tag generally cannot be removed, and tagging does not guarantee item coverage.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -63,7 +63,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
           "type": "string"
         },
         "source": {
-          "description": "Peer-eligible source ID from `venmo pay options`",
+          "description": "Peer-eligible source ID from `pay_options`",
           "type": "string"
         },
         "visibility": {
@@ -78,7 +78,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -130,7 +130,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "friends_add",
     "title": "venmo friends add",
-    "description": "Send or accept a friend request according to the current relationship\n\nThis command follows Venmo's native relationship semantics: it sends a request for a nonfriend and accepts an incoming request. It never retries automatically. Exit code 3 means the friendship outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Send or accept a friend request according to the current relationship\n\nThis command follows Venmo's native relationship semantics: it sends a request for a nonfriend and accepts an incoming request. It never retries automatically.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -145,7 +145,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -165,7 +165,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "friends_remove",
     "title": "venmo friends remove",
-    "description": "Remove a friend or cancel an outgoing friend request\n\nThis command follows Venmo's native relationship semantics: it removes an established friend or cancels an outgoing request. It does not decline incoming requests and never retries automatically. Exit code 3 means the friendship outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Remove a friend or cancel an outgoing friend request\n\nThis command follows Venmo's native relationship semantics: it removes an established friend or cancels an outgoing request. It does not decline incoming requests and never retries automatically.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -180,7 +180,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -356,7 +356,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_comments_add",
     "title": "venmo activity comments add",
-    "description": "Add a comment to one activity record\n\nComments must contain non-whitespace text and cannot exceed 2000 characters. The command performs an authoritative activity preflight and never retries automatically. Exit code 3 means the comment outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Add a comment to one activity record\n\nComments must contain non-whitespace text and cannot exceed 2000 characters. The command performs an authoritative activity preflight and never retries automatically.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -375,7 +375,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -396,12 +396,12 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_comments_remove",
     "title": "venmo activity comments remove",
-    "description": "Remove one comment by its canonical comment ID\n\nVenmo authorizes removal from the comment ID alone. The CLI cannot preflight the parent activity, authorship, or comment text and cannot reconcile absence without an activity ID. The command never retries automatically. Exit code 3 means the removal outcome must be verified independently.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Remove one comment by its canonical comment ID\n\nVenmo authorizes removal from the comment ID alone. The CLI cannot preflight the parent activity, authorship, or comment text and cannot reconcile absence without an activity ID. The command never retries automatically.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "comment_id": {
-          "description": "Canonical comment ID shown by `activity info`",
+          "description": "Canonical comment ID shown by `activity_info`",
           "type": "string"
         },
         "dry_run": {
@@ -411,7 +411,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -454,7 +454,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_reactions_add",
     "title": "venmo activity reactions add",
-    "description": "Add one Unicode emoji reaction or the special `like` target\n\nREACTION must be exact lowercase 'like' or one complete Unicode emoji grapheme, such as '🔥' or '❤️'. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Add one Unicode emoji reaction or the special `like` target\n\n`reaction` must be exact lowercase 'like' or one complete Unicode emoji grapheme, such as '🔥' or '❤️'. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -473,7 +473,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -494,7 +494,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_reactions_remove",
     "title": "venmo activity reactions remove",
-    "description": "Remove one Unicode emoji reaction or the special `like` target\n\nREACTION must be exact lowercase 'like' or exactly match one Unicode emoji reaction already applied by the authenticated account. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Remove one Unicode emoji reaction or the special `like` target\n\n`reaction` must be exact lowercase 'like' or exactly match one Unicode emoji reaction already applied by the authenticated account. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -513,7 +513,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -569,7 +569,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_create",
     "title": "venmo requests create",
-    "description": "Create a request after validation and confirmation\n\nConfirmation defaults to No and requires both stdin and stderr to be terminals unless `--yes` is supplied. Financial exit code 3 means the request outcome must be verified independently. Do not retry; check `requests list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Create a request after validation and confirmation\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -602,7 +602,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -624,7 +624,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_accept",
     "title": "venmo requests accept",
-    "description": "Accept an incoming request after authoritative validation and confirmation\n\nAcceptance is an unprotected personal payment by default. Without `--source`, it uses a peer-eligible Venmo balance source when available balance covers the request; otherwise it selects the unique default or sole eligible external peer method. `--source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. Any explicit source or `--protect` uses the modern approval route. `--protect` turns on Venmo Purchase Protection; Venmo deducts its disclosed seller fee from the amount the recipient receives. Confirmation defaults to No. Financial exit code 3 means the acceptance outcome must be verified independently. Do not retry; check `activity list`, `requests list`, and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Accept an incoming request after authoritative validation and confirmation\n\nAcceptance is an unprotected personal payment by default. Without `source`, it uses a peer-eligible Venmo balance source when available balance covers the request; otherwise it selects the unique default or sole eligible external peer method. `source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. Any explicit source or `protect` uses the modern approval route. `protect` turns on Venmo Purchase Protection; Venmo deducts its disclosed seller fee from the amount the recipient receives.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -643,12 +643,12 @@ expression: "serde_json::to_string_pretty(&tools)?"
           "type": "string"
         },
         "source": {
-          "description": "Peer-eligible source ID from `venmo pay options`",
+          "description": "Peer-eligible source ID from `pay_options`",
           "type": "string"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -668,7 +668,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_decline",
     "title": "venmo requests decline",
-    "description": "Decline an incoming request without sending money\n\nDeclining sends no money. Confirmation defaults to No and requires both stdin and stderr to be terminals unless `--yes` is supplied. Exit code 3 means the request state must be verified independently. Do not retry; check `requests list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Decline an incoming request without sending money\n\nDeclining sends no money.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -683,7 +683,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -703,7 +703,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_cancel",
     "title": "venmo requests cancel",
-    "description": "Cancel an outgoing request without sending money\n\nCancellation sends no money and cannot reverse a completed payment. Confirmation defaults to No and requires both stdin and stderr to be terminals unless `--yes` is supplied. Exit code 3 means the request state must be verified independently. Do not retry; check `requests list` and the official Venmo app.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Cancel an outgoing request without sending money\n\nCancellation sends no money and cannot reverse a completed payment.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -718,7 +718,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
@@ -776,7 +776,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "transfer_out",
     "title": "venmo transfer out",
-    "description": "Transfer Venmo balance to the unique selected standard bank destination\n\nConfirmation defaults to No. Exact lowercase `all` resolves once from a fresh available-balance snapshot, excludes on-hold funds, and is not an atomic account drain. Financial exit code 3 means the transfer outcome must be verified independently. Do not retry; check `activity list` and the official Venmo app. This subcommand supports only standard bank cash-out; instant, debit, manual destination selection, and challenge continuation remain unavailable.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed.",
+    "description": "Transfer Venmo balance to the unique selected standard bank destination\n\nExact lowercase `all` resolves once from a fresh available-balance snapshot, excludes on-hold funds, and is not an atomic account drain. This tool supports only standard bank cash-out; instant, debit, manual destination selection, and challenge continuation remain unavailable.\n\nChanges Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -799,7 +799,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
         },
         "yes": {
           "default": false,
-          "description": "Skip only the final default-No confirmation",
+          "description": "Perform the change. Set only after the user has approved the plan returned by a dry_run call.",
           "type": "boolean"
         }
       },
