@@ -89,6 +89,7 @@ pub trait ActivitySocialMutationApi {
     ) -> impl Future<Output = Result<ActivityDetail, Self::Error>> + Send + 'a;
 }
 
+/// Removes one comment, then re-reads its parent activity to prove the comment is gone.
 pub trait ActivityCommentRemovalApi {
     type Error: ApiFailure;
 
@@ -96,8 +97,10 @@ pub trait ActivityCommentRemovalApi {
         &'a self,
         access_token: &'a AccessToken,
         device_id: &'a DeviceId,
+        current_user_id: &'a UserId,
+        activity_id: &'a ActivityId,
         comment_id: &'a ActivityCommentId,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send + 'a;
+    ) -> impl Future<Output = Result<ActivityDetail, Self::Error>> + Send + 'a;
 }
 
 pub trait ActivityReactionMutationApi {

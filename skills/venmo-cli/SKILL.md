@@ -87,7 +87,7 @@ the locally stored credential.
 - `activity info` — Reports one canonical activity with its parties and available social details.
 - `activity comments list` — Reports comments attached to an activity.
 - `activity comments add` **(mutates)** — Adds a comment to an activity.
-- `activity comments remove` **(mutates)** — Requests removal of a comment by its ID.
+- `activity comments remove` **(mutates)** — Removes a comment from an activity.
 - `activity reactions list` — Reports aggregate reaction counts, including read-only custom aliases,
   and the active account's reaction state.
 - `activity reactions add` **(mutates)** — Adds a reaction to an activity.

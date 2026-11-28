@@ -538,7 +538,14 @@ fn dry_run_is_local_to_every_confirmed_mutation_and_conflicts_with_yes() {
             "story-1",
             "Synthetic comment",
         ],
-        &["venmo", "activity", "comments", "remove", "comment-1"],
+        &[
+            "venmo",
+            "activity",
+            "comments",
+            "remove",
+            "story-1",
+            "comment-1",
+        ],
         &["venmo", "activity", "reactions", "add", "story-1", "🔥"],
         &["venmo", "activity", "reactions", "remove", "story-1", "🔥"],
         &["venmo", "activity", "reactions", "add", "story-1", "like"],
@@ -931,9 +938,17 @@ fn activity_social_commands_have_exact_grouped_grammar_and_redacted_inputs() {
         "activity",
         "comments",
         "remove",
+        "story-1",
         "sensitive-comment-id",
     ]);
-    assert!(remove.is_ok());
+    assert!(remove.as_ref().is_ok_and(|cli| matches!(
+        &cli.command,
+        Command::Activity(args)
+            if matches!(&args.operation, ActivityOperation::Comments(comments)
+                if matches!(&comments.operation, ActivityCommentsOperation::Remove(args)
+                    if args.activity_id.as_str() == "story-1"
+                        && args.comment_id.as_str() == "sensitive-comment-id"))
+    )));
     if let Ok(remove) = remove {
         let debug = format!("{remove:?}");
         assert!(!debug.contains("sensitive-comment-id"));
@@ -973,14 +988,7 @@ fn activity_social_commands_have_exact_grouped_grammar_and_redacted_inputs() {
         &["venmo", "activity", "unlike", "story-1"][..],
         &["venmo", "activity", "comments", "add", "story-1", "   "][..],
         &["venmo", "activity", "comments", "remove"][..],
-        &[
-            "venmo",
-            "activity",
-            "comments",
-            "remove",
-            "story-1",
-            "comment-1",
-        ][..],
+        &["venmo", "activity", "comments", "remove", "comment-1"][..],
         &["venmo", "activity", "comments", "delete", "comment-1"][..],
         &["venmo", "activity", "reactions", "add", "story-1", "heart"][..],
         &["venmo", "activity", "reactions", "add", "story-1", "5"][..],

@@ -136,25 +136,24 @@ pub(crate) fn activity_reaction_result(
 
 pub(crate) fn activity_comment_removal_plan(
     plan: &ActivityCommentRemovalPlan,
-) -> Response<'_, ActivityCommentRemovalPlan> {
-    Response::new(plan, activity_comment_removal_plan_data(plan))
+) -> io::Result<Response<'_, ActivityCommentRemovalPlan>> {
+    Ok(Response::new(
+        plan,
+        activity_comment_removal_plan_data(plan)?,
+    ))
 }
 
 pub(crate) fn activity_comment_removal_result(
     result: &ActivityCommentRemovalResult,
-) -> Response<'_, ActivityCommentRemovalResult> {
-    Response::new(
+) -> io::Result<Response<'_, ActivityCommentRemovalResult>> {
+    let plan = activity_comment_removal_plan_data(result.plan())?;
+    let result_data = serde_json::json!({
+        "activity": shared::activity_detail(result.activity())?,
+    });
+    Ok(Response::new(
         result,
-        super::mutation_data(
-            "completed",
-            true,
-            activity_comment_removal_plan_data(result.plan()),
-            Some(serde_json::json!({
-                "accepted": true,
-                "verification_required": true,
-            })),
-        ),
-    )
+        super::mutation_data("completed", true, plan, Some(result_data)),
+    ))
 }
 
 fn activity(value: &Activity) -> io::Result<serde_json::Value> {
@@ -213,13 +212,15 @@ fn activity_reaction_target(
     })
 }
 
-fn activity_comment_removal_plan_data(plan: &ActivityCommentRemovalPlan) -> serde_json::Value {
-    serde_json::json!({
-        "comment_id": plan.comment_id().as_str(),
-        "preflight_scope": "comment_id_only",
-        "verification_required": true,
+fn activity_comment_removal_plan_data(
+    plan: &ActivityCommentRemovalPlan,
+) -> io::Result<serde_json::Value> {
+    Ok(serde_json::json!({
+        "activity": shared::activity_detail(plan.activity())?,
+        "action": "remove_comment",
+        "comment": shared::activity_comment(plan.comment())?,
         "automatic_retries": false,
-    })
+    }))
 }
 
 #[cfg(test)]

@@ -209,16 +209,24 @@ Expected envelope command: `activity.comments.remove`.
   "outcome": "dry_run" | "completed",
   "performed": boolean,
   "plan": {
-    "comment_id": string,
-    "preflight_scope": "comment_id_only",
-    "verification_required": true,
+    "activity": object,
+    "action": "remove_comment",
+    "comment": {
+      "id": string,
+      "author": object,
+      "message": string,
+      "created_at": timestamp
+    },
     "automatic_retries": false
   },
-  "result": {
-    "accepted": true,
-    "verification_required": true
-  } | null
+  "result": { "activity": object } | null
 }
 ```
 
-Acceptance is not authoritative absence; the command marks verification as required.
+`plan.activity` and `result.activity` use the inner object at `activity info`'s `data.activity`;
+`result.activity` is the activity re-read after the removal, which no longer contains the comment.
+The comment's author is a user object. A comment that is not on the activity fails with
+`error.code` `not_found` before any change, including during a dry run. If Venmo embeds only part
+of the activity's comments (`complete: false` in `activity info`) and the comment is not in that
+part, the command fails with `api_contract_violation` before any change because it cannot confirm
+the comment exists.

@@ -117,7 +117,8 @@ pub enum ActivitySocialMutationError {
     ResponseContract { problem: &'static str },
 
     #[error(
-        "activity social confirmation requires both stdin and stderr to be terminals; pass `--yes` to authorize non-interactively"
+        "activity social change {}",
+        crate::features::payments::confirmation::CONFIRMATION_REQUIRED
     )]
     ConfirmationRequired,
 
@@ -129,6 +130,14 @@ pub enum ActivitySocialMutationError {
         #[source]
         source: PromptError,
     },
+
+    #[error("the activity has no comment with that ID")]
+    CommentNotFound,
+
+    #[error(
+        "Venmo returned only part of this activity's comments and the comment was not among them, so the CLI cannot confirm that it exists"
+    )]
+    CommentsIncomplete,
 
     #[error("failed to change Venmo activity social state: {source}")]
     Mutation {
@@ -151,7 +160,10 @@ impl ActivitySocialMutationError {
                 ApplicationFailureKind::Api(source.kind())
             }
             Self::ConfirmationRequired => ApplicationFailureKind::Usage,
-            Self::ResponseContract { .. } => ApplicationFailureKind::ApiContract,
+            Self::CommentNotFound => ApplicationFailureKind::NotFound,
+            Self::ResponseContract { .. } | Self::CommentsIncomplete => {
+                ApplicationFailureKind::ApiContract
+            }
             Self::ConfirmationDeclined => ApplicationFailureKind::Cancelled,
             Self::Confirmation { source } => prompt_failure_kind(source),
             Self::OutcomeUnknown { .. } => {

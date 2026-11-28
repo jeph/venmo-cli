@@ -180,13 +180,16 @@ where
                     ActivityCommentsOperation::Remove(args) => {
                         let (store, api) = provider.credential_store_and_api()?;
                         let prompt = provider.prompt();
+                        let timestamps = provider.timestamps();
                         writes::run_activity_comment_remove_with(
-                            args.comment_id,
+                            &args.activity_id,
+                            &args.comment_id,
                             args.yes,
                             args.dry_run,
                             &store,
                             &api,
                             &prompt,
+                            &timestamps,
                             &mut output,
                             writes::production_state_interruption,
                         )

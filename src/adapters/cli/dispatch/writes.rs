@@ -522,31 +522,33 @@ where
 
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn run_activity_comment_remove_with<R, A, P, W, E, M, S>(
-    comment_id: ActivityCommentId,
+    activity_id: &ActivityId,
+    comment_id: &ActivityCommentId,
     assume_yes: bool,
     dry_run: bool,
     store: &R,
     api: &A,
     prompt: &P,
+    timestamps: &output::TimestampFormatter,
     session: &mut output::OutputSession<'_, W, E>,
     make_interruption: M,
 ) -> Result<(), AppError>
 where
     R: CredentialReader,
-    A: ActivityCommentRemovalApi,
+    A: ActivityDetailApi + ActivityCommentRemovalApi,
     P: DefaultNoConfirmation,
     W: Write,
     E: Write,
     M: FnOnce() -> Result<S, AppError>,
     S: Future<Output = Result<(), AppError>>,
 {
-    let prepared = activity_comment_remove::prepare(store, comment_id)?;
+    let prepared = activity_comment_remove::prepare(store, api, activity_id, comment_id).await?;
     {
-        let plan = response::activity_comment_removal_plan(prepared.plan());
+        let plan = response::activity_comment_removal_plan(prepared.plan())?;
         session.write_preflight(
             &plan,
             preflight_mode(assume_yes, dry_run),
-            |stderr, plan| output::write_activity_comment_removal_details(stderr, plan),
+            |stderr, plan| output::write_activity_comment_removal_details(stderr, plan, timestamps),
         )?;
         if dry_run {
             let dry_run = response::dry_run(plan.source(), plan.data().clone());
@@ -562,7 +564,8 @@ where
     )
     .await??;
     session.mark_completed();
-    let response = response::activity_comment_removal_result(&result);
+    let response = response::activity_comment_removal_result(&result)
+        .map_err(|source| AppError::StateMutationResultOutput { source })?;
     session.write_success(
         &response,
         output::OutputClass::StateMutation,

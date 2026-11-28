@@ -1254,29 +1254,57 @@ async fn activity_comment_add_uses_exact_json_and_verifies_created_comment() -> 
     Ok(())
 }
 
-#[tokio::test(flavor = "current_thread")]
-async fn activity_comment_remove_uses_only_the_comment_id_route() -> TestResult {
-    let mutation = scripted_response(204, Vec::new())?;
-    let (client, transport) = scripted_client([Ok(mutation)])?;
+async fn remove_comment(
+    responses: impl IntoIterator<Item = Result<HttpResponse, TransportError>>,
+) -> Result<ScriptedObservation<Result<Option<u64>, ApiErrorSnapshot>>, Box<dyn Error>> {
+    let (client, transport) = scripted_client(responses)?;
     let (token, device_id) = test_session()?;
+    let current_user_id = UserId::from_str("123")?;
+    let activity_id = ActivityId::from_str("story-1")?;
     let comment_id = ActivityCommentId::from_str("comment-1")?;
 
     let result = client
-        .remove_activity_comment(&token, &device_id, &comment_id)
+        .remove_activity_comment(
+            &token,
+            &device_id,
+            &current_user_id,
+            &activity_id,
+            &comment_id,
+        )
         .await;
-    let observed = ScriptedObservation::observed(result, &transport);
-    let expected = ScriptedObservation::expected(
-        Ok(()),
-        vec![authenticated_request(
-            Method::DELETE,
-            "/comments/{comment-id}",
-            &["comments", "comment-1"],
-            &[],
-            None,
-            OperationClass::StateWrite,
-        )],
-    );
+    Ok(ScriptedObservation::observed(
+        project_result(result, |detail| {
+            detail.social().comments().map(|comments| comments.count())
+        }),
+        &transport,
+    ))
+}
 
+fn comment_delete_request() -> ScriptedRequest {
+    authenticated_request(
+        Method::DELETE,
+        "/comments/{comment-id}",
+        &["comments", "comment-1"],
+        &[],
+        None,
+        OperationClass::StateWrite,
+    )
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn activity_comment_remove_deletes_by_comment_id_and_proves_absence() -> TestResult {
+    let mutation = scripted_response(204, Vec::new())?;
+    let refresh = scripted_json_response(200, social_activity_body(false, false))?;
+
+    let observed = remove_comment([Ok(mutation), Ok(refresh)]).await?;
+
+    let expected = ScriptedObservation::expected(
+        Ok(Some(0)),
+        vec![
+            comment_delete_request(),
+            authenticated_read_request("/stories/{story-id}", &["stories", "story-1"], &[]),
+        ],
+    );
     assert_eq!(observed, expected);
     Ok(())
 }
@@ -1284,14 +1312,9 @@ async fn activity_comment_remove_uses_only_the_comment_id_route() -> TestResult 
 #[tokio::test(flavor = "current_thread")]
 async fn activity_comment_remove_explains_that_the_comment_could_not_be_found() -> TestResult {
     let response = scripted_response(404, Vec::new())?;
-    let (client, transport) = scripted_client([Ok(response)])?;
-    let (token, device_id) = test_session()?;
-    let comment_id = ActivityCommentId::from_str("comment-1")?;
 
-    let result = client
-        .remove_activity_comment(&token, &device_id, &comment_id)
-        .await;
-    let observed = ScriptedObservation::observed(project_result(result, |_| ()), &transport);
+    let observed = remove_comment([Ok(response)]).await?;
+
     let expected = ScriptedObservation::expected(
         Err(ApiErrorSnapshot {
             kind: ApiFailureKind::Rejected,
@@ -1299,17 +1322,38 @@ async fn activity_comment_remove_explains_that_the_comment_could_not_be_found() 
                 rendered: "Comment not found.".to_owned(),
             },
         }),
-        vec![authenticated_request(
-            Method::DELETE,
-            "/comments/{comment-id}",
-            &["comments", "comment-1"],
-            &[],
-            None,
-            OperationClass::StateWrite,
-        )],
+        vec![comment_delete_request()],
     );
-
     assert_eq!(observed, expected);
+    Ok(())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn activity_comment_remove_is_ambiguous_when_the_refresh_cannot_prove_absence() -> TestResult
+{
+    let mut partial = social_activity_body(false, false);
+    partial["data"]["comments"] =
+        serde_json::json!({"count":2,"data":[],"pagination":{"next":null}});
+    for refresh_body in [social_activity_body(false, true), partial] {
+        let mutation = scripted_response(204, Vec::new())?;
+        let refresh = scripted_json_response(200, refresh_body)?;
+
+        let observed = remove_comment([Ok(mutation), Ok(refresh)]).await?;
+
+        let expected = ScriptedObservation::expected(
+            Err(ApiErrorSnapshot {
+                kind: ApiFailureKind::AmbiguousWrite,
+                detail: ApiErrorDetail::StateMutationOutcomeUnknown {
+                    operation: ACTIVITY_COMMENT_REMOVE_OPERATION,
+                },
+            }),
+            vec![
+                comment_delete_request(),
+                authenticated_read_request("/stories/{story-id}", &["stories", "story-1"], &[]),
+            ],
+        );
+        assert_eq!(observed, expected);
+    }
     Ok(())
 }
 

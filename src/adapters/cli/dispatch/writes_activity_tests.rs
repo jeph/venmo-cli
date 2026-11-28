@@ -7,12 +7,14 @@ use std::str::FromStr;
 use time::OffsetDateTime;
 
 use super::*;
+use crate::adapters::cli::ErrorCategory;
 use crate::adapters::cli::output::TimestampFormatter;
 use crate::features::activity::reactions::ActivityReactionMutationError;
+use crate::features::activity::social::ActivitySocialMutationError;
 use crate::features::activity::{
-    ActivityAction, ActivityCommentId, ActivityCommentMessage, ActivityDetail, ActivityReaction,
-    ActivityReactionEmoji, ActivityReactionMutationApi, ActivityReactionTarget, ActivityReactions,
-    ActivitySocial, ActivitySocialCollection, ActivityStatus,
+    ActivityAction, ActivityComment, ActivityCommentId, ActivityCommentMessage, ActivityDetail,
+    ActivityReaction, ActivityReactionEmoji, ActivityReactionMutationApi, ActivityReactionTarget,
+    ActivityReactions, ActivitySocial, ActivitySocialCollection, ActivityStatus,
 };
 use crate::features::auth::{PromptAvailability, PromptError};
 use crate::features::people::User;
@@ -123,10 +125,12 @@ impl ActivityCommentRemovalApi for Api {
         &'a self,
         _access_token: &'a AccessToken,
         _device_id: &'a DeviceId,
+        _current_user_id: &'a UserId,
+        _activity_id: &'a ActivityId,
         _comment_id: &'a ActivityCommentId,
-    ) -> impl Future<Output = Result<(), Self::Error>> + Send + 'a {
+    ) -> impl Future<Output = Result<ActivityDetail, Self::Error>> + Send + 'a {
         self.calls.borrow_mut().push(Call::RemoveComment);
-        ready(Ok(()))
+        ready(Ok(self.after.clone()))
     }
 }
 
@@ -212,24 +216,6 @@ fn detail(liked: bool) -> TestResult<ActivityDetail> {
     )))
 }
 
-fn fixture() -> TestResult<Fixture> {
-    let calls = Rc::new(RefCell::new(Vec::new()));
-    Ok((
-        Rc::clone(&calls),
-        Reader {
-            calls: Rc::clone(&calls),
-        },
-        Api {
-            calls: Rc::clone(&calls),
-            before: detail(false)?,
-            after: detail(true)?,
-        },
-        Prompt {
-            calls: Rc::clone(&calls),
-        },
-    ))
-}
-
 fn reaction_detail(reacted: bool) -> TestResult<ActivityDetail> {
     let reactions = if reacted {
         vec![ActivityReaction::new(
@@ -298,6 +284,89 @@ fn like_reaction_fixture(before: bool, after: bool) -> TestResult<Fixture> {
             calls: Rc::clone(&calls),
         },
     ))
+}
+
+fn comment_detail(include_comment: bool, complete: bool) -> TestResult<ActivityDetail> {
+    let detail = detail(false)?;
+    let likes = detail.social().likes().cloned();
+    let comments = if include_comment {
+        vec![ActivityComment::new(
+            ActivityCommentId::from_str("comment-1")?,
+            User::new(
+                UserId::from_str("456")?,
+                Some(Username::from_bare("other")?),
+                None,
+            ),
+            "Synthetic comment".to_owned(),
+            OffsetDateTime::UNIX_EPOCH,
+        )]
+    } else {
+        Vec::new()
+    };
+    let count = u64::from(include_comment) + u64::from(!complete);
+    Ok(detail.with_social(ActivitySocial::new(
+        likes,
+        Some(ActivitySocialCollection::new(count, comments, complete)),
+    )))
+}
+
+fn comment_fixture(before: ActivityDetail, after: ActivityDetail) -> Fixture {
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    (
+        Rc::clone(&calls),
+        Reader {
+            calls: Rc::clone(&calls),
+        },
+        Api {
+            calls: Rc::clone(&calls),
+            before,
+            after,
+        },
+        Prompt {
+            calls: Rc::clone(&calls),
+        },
+    )
+}
+
+type CommentRemoveRun = (Result<(), AppError>, Vec<u8>, Vec<u8>);
+
+async fn run_comment_remove(
+    fixture: &Fixture,
+    format: crate::adapters::cli::OutputFormat,
+    assume_yes: bool,
+    dry_run: bool,
+) -> TestResult<CommentRemoveRun> {
+    let (calls, reader, api, prompt) = fixture;
+    let activity_id = ActivityId::from_str("story-1")?;
+    let comment_id = ActivityCommentId::from_str("comment-1")?;
+    let timestamps = TimestampFormatter::for_time_zone(jiff::tz::TimeZone::UTC);
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    let mut output = output::OutputSession::new(
+        format,
+        crate::adapters::cli::CommandId::ActivityCommentsRemove,
+        false,
+        &mut stdout,
+        &mut stderr,
+    );
+    let result = run_activity_comment_remove_with(
+        &activity_id,
+        &comment_id,
+        assume_yes,
+        dry_run,
+        reader,
+        api,
+        prompt,
+        &timestamps,
+        &mut output,
+        || {
+            calls.borrow_mut().push(Call::InstallInterruption);
+            Ok(pending())
+        },
+    )
+    .await;
+    drop(output);
+    Ok((result, stdout, stderr))
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -674,77 +743,119 @@ async fn activity_reaction_feature_rejects_unproven_reconciled_state() -> TestRe
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn comment_remove_dry_run_stops_after_credential_and_discloses_no_preflight() -> TestResult {
-    let (calls, reader, api, prompt) = fixture()?;
-    let mut stdout = Vec::new();
-    let mut stderr = Vec::new();
-    let mut output = human_output(
-        crate::adapters::cli::CommandId::ActivityCommentsRemove,
-        &mut stdout,
-        &mut stderr,
-    );
+async fn comment_remove_dry_run_reads_the_activity_and_shows_the_comment() -> TestResult {
+    let fixture = comment_fixture(comment_detail(true, true)?, comment_detail(false, true)?);
 
-    run_activity_comment_remove_with(
-        ActivityCommentId::from_str("comment-1")?,
+    let (result, stdout, stderr) = run_comment_remove(
+        &fixture,
+        crate::adapters::cli::OutputFormat::Human,
         false,
         true,
-        &reader,
-        &api,
-        &prompt,
-        &mut output,
-        || {
-            calls.borrow_mut().push(Call::InstallInterruption);
-            Ok(pending())
-        },
     )
     .await?;
 
-    assert_eq!(*calls.borrow(), vec![Call::ReadCredential]);
+    result?;
+    assert_eq!(
+        *fixture.0.borrow(),
+        vec![Call::ReadCredential, Call::Detail]
+    );
     assert_eq!(
         String::from_utf8(stdout)?,
         "Dry run complete; no changes made.\n"
     );
     let details = String::from_utf8(stderr)?;
+    assert!(details.contains("Activity ID: story-1"));
     assert!(details.contains("Comment ID: comment-1"));
-    assert!(details.contains("parent activity, authorship, and comment text are not validated"));
+    assert!(details.contains("Message: Synthetic comment"));
     Ok(())
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn comment_remove_yes_path_sends_exactly_one_write_without_detail_read() -> TestResult {
-    let (calls, reader, api, prompt) = fixture()?;
-    let mut stdout = Vec::new();
-    let mut stderr = Vec::new();
-    let mut output = human_output(
-        crate::adapters::cli::CommandId::ActivityCommentsRemove,
-        &mut stdout,
-        &mut stderr,
-    );
+async fn comment_remove_dry_run_reports_a_missing_comment_as_not_found() -> TestResult {
+    let fixture = comment_fixture(comment_detail(false, true)?, comment_detail(false, true)?);
 
-    run_activity_comment_remove_with(
-        ActivityCommentId::from_str("comment-1")?,
-        true,
+    let (result, stdout, _stderr) = run_comment_remove(
+        &fixture,
+        crate::adapters::cli::OutputFormat::Json,
         false,
-        &reader,
-        &api,
-        &prompt,
-        &mut output,
-        || {
-            calls.borrow_mut().push(Call::InstallInterruption);
-            Ok(pending())
-        },
+        true,
     )
     .await?;
 
+    let error = result.err().ok_or("expected a missing comment to fail")?;
+    assert!(matches!(
+        error,
+        AppError::ActivitySocialMutation {
+            source: ActivitySocialMutationError::CommentNotFound
+        }
+    ));
+    assert_eq!(error.category(), ErrorCategory::NotFound);
     assert_eq!(
-        *calls.borrow(),
+        *fixture.0.borrow(),
+        vec![Call::ReadCredential, Call::Detail]
+    );
+    assert!(stdout.is_empty());
+    Ok(())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn comment_remove_cannot_confirm_a_comment_missing_from_partial_comments() -> TestResult {
+    let fixture = comment_fixture(comment_detail(false, false)?, comment_detail(false, true)?);
+
+    let (result, _stdout, _stderr) = run_comment_remove(
+        &fixture,
+        crate::adapters::cli::OutputFormat::Json,
+        true,
+        false,
+    )
+    .await?;
+
+    assert!(matches!(
+        result,
+        Err(AppError::ActivitySocialMutation {
+            source: ActivitySocialMutationError::CommentsIncomplete
+        })
+    ));
+    assert_eq!(
+        *fixture.0.borrow(),
+        vec![Call::ReadCredential, Call::Detail]
+    );
+    Ok(())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn comment_remove_yes_path_writes_once_and_reports_the_reconciled_activity() -> TestResult {
+    let fixture = comment_fixture(comment_detail(true, true)?, comment_detail(false, true)?);
+
+    let (result, stdout, stderr) = run_comment_remove(
+        &fixture,
+        crate::adapters::cli::OutputFormat::Json,
+        true,
+        false,
+    )
+    .await?;
+
+    result?;
+    assert_eq!(
+        *fixture.0.borrow(),
         vec![
             Call::ReadCredential,
+            Call::Detail,
             Call::InstallInterruption,
             Call::RemoveComment,
         ]
     );
-    assert!(!calls.borrow().contains(&Call::Confirm));
-    assert!(String::from_utf8(stdout)?.contains("Result: Comment removal accepted by Venmo"));
+    assert!(stderr.is_empty());
+    let json: serde_json::Value = serde_json::from_slice(&stdout)?;
+    assert_eq!(json["command"], "activity.comments.remove");
+    assert_eq!(json["data"]["outcome"], "completed");
+    assert_eq!(json["data"]["plan"]["action"], "remove_comment");
+    assert_eq!(json["data"]["plan"]["activity"]["id"], "story-1");
+    assert_eq!(json["data"]["plan"]["comment"]["id"], "comment-1");
+    assert_eq!(
+        json["data"]["plan"]["comment"]["message"],
+        "Synthetic comment"
+    );
+    assert_eq!(json["data"]["result"]["activity"]["id"], "story-1");
     Ok(())
 }
