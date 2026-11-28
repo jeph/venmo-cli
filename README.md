@@ -1,4 +1,4 @@
-# Venmo CLI
+# Venmo CLI + MCP
 
 [![Release](https://github.com/jeph/venmo-cli/actions/workflows/release.yml/badge.svg)](https://github.com/jeph/venmo-cli/actions/workflows/release.yml)
 [![Latest release](https://img.shields.io/github/v/release/jeph/venmo-cli)](https://github.com/jeph/venmo-cli/releases/latest)
