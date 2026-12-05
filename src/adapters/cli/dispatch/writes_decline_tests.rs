@@ -655,7 +655,7 @@ async fn decline_confirmation_rejection_and_failures_stop_before_interruption_an
             failure_snapshot(
                 ErrorVariant::Decline,
                 ErrorCategory::Usage,
-                "request decline requires confirmation, but no prompt is possible because stdin and stderr are not both terminals; approve it with `--yes` on the command line or `yes: true` in an MCP tool call",
+                "request decline requires confirmation, but no prompt is possible because stdin and stderr are not both terminals; approve it with `--yes`",
             ),
             2,
             preparation_and_prompt_availability_calls(),

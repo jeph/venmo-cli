@@ -1,5 +1,4 @@
 use clap::Parser;
-use clap::error::ErrorKind;
 use serde_json::{Value, json};
 
 use super::*;
@@ -40,11 +39,11 @@ fn authentication_changes_and_the_server_itself_are_not_tools() {
 
 #[test]
 fn tool_arguments_parse_to_the_same_command_as_the_cli() -> TestResult {
-    let cases: [(&str, Value, &[&str]); 7] = [
+    let cases: [(&str, Value, &[&str]); 8] = [
         (
             "pay_user",
             json!({ "recipient": "@alice", "amount": "12.50", "note": "Dinner" }),
-            &["pay", "user", "@alice", "12.50", "Dinner"],
+            &["pay", "user", "@alice", "12.50", "Dinner", "--yes"],
         ),
         (
             "pay_user",
@@ -56,7 +55,6 @@ fn tool_arguments_parse_to_the_same_command_as_the_cli() -> TestResult {
                 "protect": true,
                 "visibility": "friends",
                 "dry_run": true,
-                "yes": false,
             }),
             &[
                 "pay",
@@ -87,13 +85,18 @@ fn tool_arguments_parse_to_the_same_command_as_the_cli() -> TestResult {
         ),
         (
             "transfer_out",
-            json!({ "amount": "all", "yes": true }),
+            json!({ "amount": "all", "dry_run": false }),
             &["transfer", "out", "all", "--yes"],
         ),
         (
             "activity_reactions_add",
             json!({ "activity_id": "story-1", "reaction": "❤️", "dry_run": true }),
             &["activity", "reactions", "add", "story-1", "❤️", "--dry-run"],
+        ),
+        (
+            "friends_remove",
+            json!({ "username": "bob", "dry_run": null }),
+            &["friends", "remove", "bob", "--yes"],
         ),
         (
             "activity_list",
@@ -112,19 +115,17 @@ fn tool_arguments_parse_to_the_same_command_as_the_cli() -> TestResult {
 }
 
 #[test]
-fn yes_and_dry_run_conflict_exactly_as_on_the_cli() -> TestResult {
-    let arguments = json!({
-        "recipient": "alice", "amount": "1", "note": "x", "yes": true, "dry_run": true,
-    });
-    let Err(ArgumentError::Invalid(tool_error)) = parse_tool("pay_user", arguments)? else {
-        return Err("expected a clap conflict".into());
-    };
-    let cli_error = parse_cli(&["pay", "user", "alice", "1", "x", "--yes", "--dry-run"])
-        .err()
-        .ok_or("expected a CLI conflict")?;
-    assert_eq!(tool_error.kind(), ErrorKind::ArgumentConflict);
-    assert_eq!(cli_error.kind(), ErrorKind::ArgumentConflict);
-    Ok(())
+fn write_tools_do_not_expose_yes() {
+    for tool in Catalog::from_cli().tools() {
+        let properties = tool.input_schema.get("properties");
+        assert!(
+            properties
+                .and_then(|properties| properties.get("yes"))
+                .is_none(),
+            "{}",
+            tool.name
+        );
+    }
 }
 
 #[test]
@@ -166,8 +167,12 @@ fn malformed_tool_arguments_name_the_offending_argument() -> TestResult {
             "missing required argument `amount`",
         ),
         (
-            json!({ "recipient": "a", "amount": "1", "note": "x", "yes": "true" }),
-            "argument `yes` must be a boolean",
+            json!({ "recipient": "a", "amount": "1", "note": "x", "yes": true }),
+            "unknown argument `yes`",
+        ),
+        (
+            json!({ "recipient": "a", "amount": "1", "note": "x", "dry_run": "true" }),
+            "argument `dry_run` must be a boolean",
         ),
         (
             json!({ "recipient": "a", "amount": ["1"], "note": "x" }),

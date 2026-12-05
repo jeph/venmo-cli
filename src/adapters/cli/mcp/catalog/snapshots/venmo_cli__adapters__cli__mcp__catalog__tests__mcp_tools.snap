@@ -36,7 +36,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "pay_user",
     "title": "venmo pay user",
-    "description": "Pay one person\n\nWithout `source`, payment uses a peer-eligible Venmo balance source when the available balance covers the amount; otherwise it selects the unique default or sole eligible external peer method. `source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. `protect` explicitly tags an eligible personal-profile payment as a purchase; Venmo may deduct a seller fee, the tag generally cannot be removed, and tagging does not guarantee item coverage.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Pay one person\n\nWithout `source`, payment uses a peer-eligible Venmo balance source when the available balance covers the amount; otherwise it selects the unique default or sole eligible external peer method. `source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. `protect` explicitly tags an eligible personal-profile payment as a purchase; Venmo may deduct a seller fee, the tag generally cannot be removed, and tagging does not guarantee item coverage.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -75,11 +75,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
             "public"
           ],
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -130,7 +125,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "friends_add",
     "title": "venmo friends add",
-    "description": "Send or accept a friend request according to the current relationship\n\nThis command follows Venmo's native relationship semantics: it sends a request for a nonfriend and accepts an incoming request. It never retries automatically.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Send or accept a friend request according to the current relationship\n\nThis command follows Venmo's native relationship semantics: it sends a request for a nonfriend and accepts an incoming request. It never retries automatically.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -142,11 +137,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "username": {
           "description": "Exact username with an optional leading @",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -165,7 +155,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "friends_remove",
     "title": "venmo friends remove",
-    "description": "Remove a friend or cancel an outgoing friend request\n\nThis command follows Venmo's native relationship semantics: it removes an established friend or cancels an outgoing request. It does not decline incoming requests and never retries automatically.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Remove a friend or cancel an outgoing friend request\n\nThis command follows Venmo's native relationship semantics: it removes an established friend or cancels an outgoing request. It does not decline incoming requests and never retries automatically.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -177,11 +167,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "username": {
           "description": "Exact username with an optional leading @",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -356,7 +341,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_comments_add",
     "title": "venmo activity comments add",
-    "description": "Add a comment to one activity record\n\nComments must contain non-whitespace text and cannot exceed 2000 characters. The command performs an authoritative activity preflight and never retries automatically.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Add a comment to one activity record\n\nComments must contain non-whitespace text and cannot exceed 2000 characters. The command performs an authoritative activity preflight and never retries automatically.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -372,11 +357,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "message": {
           "description": "Comment text",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -396,7 +376,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_comments_remove",
     "title": "venmo activity comments remove",
-    "description": "Remove one comment from an activity record\n\nThe command reads the activity first and fails if the comment is not on it, so `dry_run` reports a missing comment. After the removal it reads the activity again to confirm the comment is gone. It never retries automatically.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Remove one comment from an activity record\n\nThe command reads the activity first and fails if the comment is not on it, so `dry_run` reports a missing comment. After the removal it reads the activity again to confirm the comment is gone. It never retries automatically.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -411,11 +391,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "dry_run": {
           "default": false,
           "description": "Complete preflight and show details without removing the comment",
-          "type": "boolean"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
           "type": "boolean"
         }
       },
@@ -459,7 +434,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_reactions_add",
     "title": "venmo activity reactions add",
-    "description": "Add one Unicode emoji reaction or the special `like` target\n\n`reaction` must be exact lowercase 'like' or one complete Unicode emoji grapheme, such as '🔥' or '❤️'. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Add one Unicode emoji reaction or the special `like` target\n\n`reaction` must be exact lowercase 'like' or one complete Unicode emoji grapheme, such as '🔥' or '❤️'. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -475,11 +450,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "reaction": {
           "description": "Exact emoji glyph or lowercase `like` target to add",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -499,7 +469,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "activity_reactions_remove",
     "title": "venmo activity reactions remove",
-    "description": "Remove one Unicode emoji reaction or the special `like` target\n\n`reaction` must be exact lowercase 'like' or exactly match one Unicode emoji reaction already applied by the authenticated account. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Remove one Unicode emoji reaction or the special `like` target\n\n`reaction` must be exact lowercase 'like' or exactly match one Unicode emoji reaction already applied by the authenticated account. On the Venmo backend, 'like' and the ❤️ emoji are equivalent.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -515,11 +485,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "reaction": {
           "description": "Exact emoji glyph or lowercase `like` target to remove",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -574,7 +539,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_create",
     "title": "venmo requests create",
-    "description": "Create a request after validation and confirmation\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Create a request after validation and confirmation\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -604,11 +569,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
             "public"
           ],
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -629,7 +589,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_accept",
     "title": "venmo requests accept",
-    "description": "Accept an incoming request after authoritative validation and confirmation\n\nAcceptance is an unprotected personal payment by default. Without `source`, it uses a peer-eligible Venmo balance source when available balance covers the request; otherwise it selects the unique default or sole eligible external peer method. `source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. Any explicit source or `protect` uses the modern approval route. `protect` turns on Venmo Purchase Protection; Venmo deducts its disclosed seller fee from the amount the recipient receives.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Accept an incoming request after authoritative validation and confirmation\n\nAcceptance is an unprotected personal payment by default. Without `source`, it uses a peer-eligible Venmo balance source when available balance covers the request; otherwise it selects the unique default or sole eligible external peer method. `source` submits that exact peer-eligible balance, bank, or card ID and never silently substitutes another source. Any explicit source or `protect` uses the modern approval route. `protect` turns on Venmo Purchase Protection; Venmo deducts its disclosed seller fee from the amount the recipient receives.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -650,11 +610,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "source": {
           "description": "Peer-eligible source ID from `pay_options`",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -673,7 +628,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_decline",
     "title": "venmo requests decline",
-    "description": "Decline an incoming request without sending money\n\nDeclining sends no money.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Decline an incoming request without sending money\n\nDeclining sends no money.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -685,11 +640,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "request_id": {
           "description": "Canonical incoming request ID",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -708,7 +658,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "requests_cancel",
     "title": "venmo requests cancel",
-    "description": "Cancel an outgoing request without sending money\n\nCancellation sends no money and cannot reverse a completed payment.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Cancel an outgoing request without sending money\n\nCancellation sends no money and cannot reverse a completed payment.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -720,11 +670,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
         "request_id": {
           "description": "Canonical outgoing request ID",
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [
@@ -781,7 +726,7 @@ expression: "serde_json::to_string_pretty(&tools)?"
   {
     "name": "transfer_out",
     "title": "venmo transfer out",
-    "description": "Transfer Venmo balance to the unique selected standard bank destination\n\nExact lowercase `all` resolves once from a fresh available-balance snapshot, excludes on-hold funds, and is not an atomic account drain. This tool supports only standard bank cash-out; instant, debit, manual destination selection, and challenge continuation remain unavailable.\n\nChanges Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
+    "description": "Transfer Venmo balance to the unique selected standard bank destination\n\nExact lowercase `all` resolves once from a fresh available-balance snapshot, excludes on-hold funds, and is not an atomic account drain. This tool supports only standard bank cash-out; instant, debit, manual destination selection, and challenge continuation remain unavailable.\n\nChanges Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -801,11 +746,6 @@ expression: "serde_json::to_string_pretty(&tools)?"
             "standard"
           ],
           "type": "string"
-        },
-        "yes": {
-          "default": false,
-          "description": "Perform the change.",
-          "type": "boolean"
         }
       },
       "required": [

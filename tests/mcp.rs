@@ -117,21 +117,19 @@ fn serves_cli_commands_as_tools_and_exits_when_the_client_disconnects() -> TestR
     assert!(names.contains(&"auth_status"));
     assert!(!names.contains(&"auth_login"));
 
-    let conflict = server.request(
+    let refused = server.request(
         3,
         "tools/call",
         json!({
             "name": "pay_user",
-            "arguments": {
-                "recipient": "alice", "amount": "1", "note": "x", "yes": true, "dry_run": true,
-            },
+            "arguments": { "recipient": "alice", "amount": "1", "note": "x", "yes": true },
         }),
     )?;
-    assert_eq!(conflict["result"]["isError"], true);
-    let message = conflict["result"]["content"][0]["text"]
+    assert_eq!(refused["result"]["isError"], true);
+    let message = refused["result"]["content"][0]["text"]
         .as_str()
         .ok_or("missing error text")?;
-    assert!(message.contains("cannot be used with"), "{message}");
+    assert!(message.contains("unknown argument `yes`"), "{message}");
 
     let unknown = server.request(4, "tools/call", json!({ "name": "auth_login" }))?;
     assert_eq!(unknown["error"]["code"], -32602);

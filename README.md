@@ -371,12 +371,12 @@ underscores (`--dry-run` becomes `dry_run`), and return the same results as `--j
 
 Before sending money or changing your account, the assistant can run a preview that shows exactly
 what will happen: who receives the money, how much, and which funding source pays for it. Nothing
-changes during a preview. The action only happens when the assistant calls the tool with
-confirmation turned on; a call with neither a preview nor confirmation is refused.
+changes during a preview. Without the preview, a tool that changes your account acts as soon as
+the assistant calls it.
 
-The assistant can turn that confirmation on by itself, so your real safeguard is your assistant's
-own approval prompt. Most assistants ask before running a tool unless you have told them to always
-allow it. Do not choose "always allow" for the tools that change your account:
+Your real safeguard is your assistant's own approval prompt. Most assistants ask before running a
+tool unless you have told them to always allow it. Do not choose "always allow" for the tools that
+change your account:
 
 - Money: `pay_user`, `requests_create`, `requests_accept`, and `transfer_out`
 - Requests: `requests_decline` and `requests_cancel`

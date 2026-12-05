@@ -1,7 +1,11 @@
 //! Derives MCP tools from the Clap command tree so tool inputs stay identical to CLI arguments.
 //!
 //! Tool calls are converted back into an argv and parsed by the same `Cli` parser, so defaults,
-//! conflicts such as `yes` with `dry_run`, and every value parser apply exactly as on the CLI.
+//! conflicts, and every value parser apply exactly as on the CLI.
+//!
+//! Write tools do not expose the CLI's `yes` flag. A tool call cannot prompt, and the client's
+//! own approval step is the confirmation, so a write call performs the change unless it sets
+//! `dry_run`.
 
 use std::sync::Arc;
 
@@ -23,11 +27,7 @@ const DRY_RUN_ARGUMENT: &str = "dry_run";
 
 const YES_ARGUMENT: &str = "yes";
 
-/// Replaces the CLI's "skip the confirmation prompt" help: a tool call never prompts, so `yes`
-/// is what performs the change.
-const YES_DESCRIPTION: &str = "Perform the change.";
-
-const MUTATION_GUIDANCE: &str = "Changes Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.";
+const MUTATION_GUIDANCE: &str = "Changes Venmo state: calling this tool performs the change. Set dry_run=true to validate and return the exact plan without performing it. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.";
 
 /// CLI help sentences containing these lowercase phrases describe terminal confirmation, process
 /// exit codes, or retry advice keyed to them. None applies to a tool call, and
@@ -42,6 +42,8 @@ pub(super) struct Entry {
     tool: Tool,
     path: Vec<String>,
     arguments: Vec<Argument>,
+    /// The command takes the CLI's `yes` flag, which every call adds unless it sets `dry_run`.
+    performs_with_yes: bool,
 }
 
 struct Argument {
@@ -127,6 +129,9 @@ impl Entry {
         let mutates = exposed
             .iter()
             .any(|argument| argument.get_id() == DRY_RUN_ARGUMENT);
+        let performs_with_yes = command
+            .get_arguments()
+            .any(|argument| argument.get_id() == YES_ARGUMENT);
         let help = HelpRewriter::new(&exposed, tool_paths);
 
         let mut properties = JsonObject::new();
@@ -168,6 +173,7 @@ impl Entry {
             tool,
             path,
             arguments,
+            performs_with_yes,
         }
     }
 
@@ -182,6 +188,7 @@ impl Entry {
         argv.push("venmo".to_owned());
         argv.extend(self.path.iter().cloned());
         let mut positionals = Vec::new();
+        let mut dry_run = false;
 
         for (key, value) in arguments.into_iter().flatten() {
             let argument = self
@@ -191,7 +198,10 @@ impl Entry {
                 .ok_or_else(|| ArgumentError::Unknown(key.clone()))?;
             match (&argument.kind, value) {
                 (_, Value::Null) | (ArgumentKind::Flag { .. }, Value::Bool(false)) => {}
-                (ArgumentKind::Flag { long }, Value::Bool(true)) => argv.push(format!("--{long}")),
+                (ArgumentKind::Flag { long }, Value::Bool(true)) => {
+                    dry_run |= argument.id == DRY_RUN_ARGUMENT;
+                    argv.push(format!("--{long}"));
+                }
                 (ArgumentKind::Flag { .. }, _) => {
                     return Err(ArgumentError::ExpectedBoolean(key.clone()));
                 }
@@ -203,6 +213,9 @@ impl Entry {
                     positionals.push((*index, scalar(key, value)?));
                 }
             }
+        }
+        if self.performs_with_yes && !dry_run {
+            argv.push(format!("--{YES_ARGUMENT}"));
         }
 
         // Clap reports positionals by position; naming a missing one keeps later values from
@@ -250,8 +263,10 @@ impl Argument {
 }
 
 fn is_exposed(argument: &clap::Arg) -> bool {
+    let id = argument.get_id().as_str();
     !argument.is_hide_set()
-        && !EXCLUDED_ARGUMENTS.contains(&argument.get_id().as_str())
+        && id != YES_ARGUMENT
+        && !EXCLUDED_ARGUMENTS.contains(&id)
         && !matches!(
             argument.get_action(),
             ArgAction::Help | ArgAction::HelpShort | ArgAction::HelpLong | ArgAction::Version
@@ -263,15 +278,11 @@ fn is_flag(argument: &clap::Arg) -> bool {
 }
 
 fn property_schema(argument: &clap::Arg, help: &HelpRewriter) -> Value {
-    let description = if argument.get_id() == YES_ARGUMENT {
-        YES_DESCRIPTION.to_owned()
-    } else {
-        argument
-            .get_long_help()
-            .or_else(|| argument.get_help())
-            .map(|text| help.rewrite(&text.to_string()))
-            .unwrap_or_default()
-    };
+    let description = argument
+        .get_long_help()
+        .or_else(|| argument.get_help())
+        .map(|text| help.rewrite(&text.to_string()))
+        .unwrap_or_default();
     if is_flag(argument) {
         return json!({ "type": "boolean", "default": false, "description": description });
     }
