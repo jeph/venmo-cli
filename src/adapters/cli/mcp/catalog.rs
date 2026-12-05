@@ -25,10 +25,9 @@ const YES_ARGUMENT: &str = "yes";
 
 /// Replaces the CLI's "skip the confirmation prompt" help: a tool call never prompts, so `yes`
 /// is what performs the change.
-const YES_DESCRIPTION: &str =
-    "Perform the change. Set only after the user has approved the plan returned by a dry_run call.";
+const YES_DESCRIPTION: &str = "Perform the change.";
 
-const MUTATION_GUIDANCE: &str = "Changes Venmo state. Call with dry_run=true to validate and preview the exact plan, show it to the user, then call again with yes=true to perform it. yes and dry_run cannot be combined. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.";
+const MUTATION_GUIDANCE: &str = "Changes Venmo state. Set yes=true to perform it, or dry_run=true to validate and return the exact plan without performing it. yes and dry_run cannot be combined. Without either, the call is refused because a tool call cannot ask for confirmation. If a call fails, read error.outcome before doing anything else and never retry unless it is not_performed. If it is unknown, check activity_list, requests_list, and the official Venmo app.";
 
 /// CLI help sentences containing these lowercase phrases describe terminal confirmation, process
 /// exit codes, or retry advice keyed to them. None applies to a tool call, and

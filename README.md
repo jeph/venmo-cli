@@ -369,9 +369,10 @@ underscores (`--dry-run` becomes `dry_run`), and return the same results as `--j
 
 ### Keeping money movements under your control
 
-Before sending money or changing your account, the assistant is told to run a preview first and
-show you exactly what will happen: who receives the money, how much, and which funding source pays
-for it. The action only happens when the assistant repeats the call with confirmation turned on.
+Before sending money or changing your account, the assistant can run a preview that shows exactly
+what will happen: who receives the money, how much, and which funding source pays for it. Nothing
+changes during a preview. The action only happens when the assistant calls the tool with
+confirmation turned on; a call with neither a preview nor confirmation is refused.
 
 The assistant can turn that confirmation on by itself, so your real safeguard is your assistant's
 own approval prompt. Most assistants ask before running a tool unless you have told them to always

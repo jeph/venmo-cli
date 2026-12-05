@@ -13,6 +13,7 @@ use super::*;
 use crate::adapters::cli::error::ErrorCategory;
 use crate::features::auth::{OtpCode, PromptAvailability, PromptError};
 use crate::features::p2p_step_up::{P2pOtpVerification, P2pStepUpApi, P2pStepUpInput};
+use crate::features::payments::confirmation::CONFIRMATION_REQUIRED;
 use crate::features::people::{
     User, UserProfileKind, UserSearchPage, UserSearchPageRequest, UserSearchQuery,
 };
@@ -356,8 +357,7 @@ impl RequestHarness {
         stderr: &mut E,
         format: super::super::OutputFormat,
     ) -> Result<(), AppError> {
-        let transcript = Rc::clone(&self.transcript);
-        let interruption = self.interruption;
+        let make_interruption = self.interruption_factory();
         let mut output = output::OutputSession::new(
             format,
             crate::adapters::cli::CommandId::RequestsCreate,
@@ -372,24 +372,29 @@ impl RequestHarness {
             &FixedRequestIdGenerator,
             &UnusedRequestPrompt,
             &mut output,
-            move || {
-                transcript
-                    .borrow_mut()
-                    .push(RequestCall::InstallInterruption);
-                match interruption {
-                    InterruptionBehavior::Pending => Ok(Box::pin(pending()) as Interruption),
-                    InterruptionBehavior::Ready => Ok(Box::pin(ready(Ok(()))) as Interruption),
-                    InterruptionBehavior::FutureFailure => Ok(Box::pin(ready(Err(
-                        signal_initialization_error("synthetic signal stream failure"),
-                    )))
-                        as Interruption),
-                    InterruptionBehavior::InstallationFailure => Err(signal_initialization_error(
-                        "synthetic signal installation failure",
-                    )),
-                }
-            },
+            make_interruption,
         )
         .await
+    }
+
+    fn interruption_factory(&self) -> impl FnOnce() -> Result<Interruption, AppError> + use<> {
+        let transcript = Rc::clone(&self.transcript);
+        let interruption = self.interruption;
+        move || {
+            transcript
+                .borrow_mut()
+                .push(RequestCall::InstallInterruption);
+            match interruption {
+                InterruptionBehavior::Pending => Ok(Box::pin(pending()) as Interruption),
+                InterruptionBehavior::Ready => Ok(Box::pin(ready(Ok(()))) as Interruption),
+                InterruptionBehavior::FutureFailure => Ok(Box::pin(ready(Err(
+                    signal_initialization_error("synthetic signal stream failure"),
+                ))) as Interruption),
+                InterruptionBehavior::InstallationFailure => Err(signal_initialization_error(
+                    "synthetic signal installation failure",
+                )),
+            }
+        }
     }
 
     fn observed(self, result: Result<(), AppError>) -> Observed<ResultSnapshot, RequestState> {
@@ -446,6 +451,55 @@ async fn request_json_completed_and_dry_run_outputs_are_safe_and_explicit() -> T
     assert_eq!(dry_json["data"]["performed"], false);
     assert_eq!(dry_json["data"]["result"], serde_json::Value::Null);
     assert_eq!(dry_json["data"]["plan"]["amount"]["amount"], "0.01");
+    Ok(())
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn json_write_without_yes_or_dry_run_is_refused_as_not_performed_before_any_write()
+-> TestResult {
+    let mut setup = RequestSetup::successful()?;
+    setup.args.yes = false;
+    setup.args.dry_run = false;
+    let mut harness = RequestHarness::new(setup, RequestState::default())?;
+    let make_interruption = harness.interruption_factory();
+    let mut stderr = Vec::new();
+    let mut output = output::OutputSession::new(
+        super::super::OutputFormat::Json,
+        crate::adapters::cli::CommandId::RequestsCreate,
+        false,
+        &mut harness.stdout,
+        &mut stderr,
+    );
+    let error = run_request_create(
+        harness.args.clone(),
+        &harness.reader,
+        &harness.api,
+        &FixedRequestIdGenerator,
+        &UnusedRequestPrompt,
+        &mut output,
+        make_interruption,
+    )
+    .await
+    .err()
+    .ok_or("a write without yes or dry_run must be refused")?;
+    let failure = output.into_failure(error);
+    let mut envelope = Vec::new();
+    output::write_cli_failure(&mut envelope, &failure)?;
+
+    assert!(stderr.is_empty());
+    assert!(harness.stdout.state.bytes.is_empty());
+    assert_eq!(*harness.transcript.borrow(), successful_calls(false)[..4]);
+    let json: serde_json::Value = serde_json::from_slice(&envelope)?;
+    assert_eq!(json["command"], "requests.create");
+    assert_eq!(json["ok"], false);
+    assert_eq!(json["error"]["code"], "usage_error");
+    assert_eq!(json["error"]["outcome"], "not_performed");
+    assert_eq!(json["partial_result"], serde_json::Value::Null);
+    assert!(
+        json["error"]["message"]
+            .as_str()
+            .is_some_and(|message| message.ends_with(CONFIRMATION_REQUIRED))
+    );
     Ok(())
 }
 

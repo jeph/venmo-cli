@@ -44,7 +44,7 @@ Authentication happens only in a terminal. If a tool fails with error.code authe
 
 Resolve exact usernames, IDs, amounts, funding sources, and visibility with read tools, and ask the user whenever more than one interpretation remains.
 
-Tools that change Venmo state accept dry_run and yes. Call them with dry_run=true first, show the user the returned plan, and call again with yes=true only after the user agrees.
+Tools that change Venmo state accept dry_run and yes. yes=true performs the change. dry_run=true validates the call and returns the exact plan without performing it; use it when a preview is wanted. The two cannot be combined. Without yes or dry_run the call is refused with error.outcome not_performed, because a tool call cannot ask for confirmation.
 
 Never retry a failed mutation blindly. error.outcome is not_performed, partial, completed, or unknown. For unknown, check activity_list, requests_list, and the official Venmo app before doing anything else.
 
